@@ -1,10 +1,14 @@
 #ifndef FileSet_H
 #define FileSet_H
 
-#define FILENAME "../../KCS/KanmutsuListGBK.csv"
+#define CSV_FILE_NAME "KanmutsuListGBK.csv" // 待读取的舰娘名单文件名
+#define PATH_LEN 512 // 路径缓冲区长度
+extern char csv_path[PATH_LEN]; // 运行期确定的 CSV 路径 由 main 里决定
+
 #define MAX_ROWS 600
 #define MAX_CLOS 59
 #define USEFUL_CLOS 6
+#define SEA_CLOS 4 // 出击海域在 CSV 中的列号
 #define MAX_SEA 999
 
 typedef struct {
@@ -16,7 +20,7 @@ typedef struct {
     int level;
 } KanmutsuData;
 
-// 鏀逛负 extern 澹版槑
+// 改为 extern 声明
 extern char *CSVData[MAX_ROWS][MAX_CLOS];
 extern char *UsefulData[MAX_ROWS][USEFUL_CLOS];
 extern char sea_name[MAX_SEA][50];
