@@ -5,6 +5,7 @@
 char *CSVData[MAX_ROWS][MAX_CLOS];
 char *UsefulData[MAX_ROWS][USEFUL_CLOS];
 char sea_name[MAX_SEA][50];
+char csv_path[PATH_LEN]; // 运行期确定的 CSV 路径
 int AR_num = 0;
 int BB_num = 0;
 int LHA_num = 0;

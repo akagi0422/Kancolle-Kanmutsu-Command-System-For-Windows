@@ -11,6 +11,7 @@ int Output() {
     if (fp == NULL)
     {
         printf("\033[33m导出文件创建失败\033[0m\n");
+	return 1;
     } else {
         printf("\033[32m导出文件创建成功 文件名为：%s\033[0m\n", output_file_name);
     }

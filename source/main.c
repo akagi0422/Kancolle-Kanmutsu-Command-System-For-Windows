@@ -1,6 +1,56 @@
 #include <windows.h> // 就这里用了 和 win 平台不通用
 #include "main.h"
 #include "FileSet.h"
+#include <string.h>
+
+// 判断某个路径上的 CSV 能不能打开
+static int csv_exists(const char *path) {
+	FILE *file = fopen(path, "r");
+	if(file == NULL) {
+		return 0;
+	}
+	fclose(file);
+	return 1;
+}
+
+// 在指定目录下找名单 找到就把完整路径记进 csv_path
+static int csv_in_dir(const char *dir) {
+	snprintf(csv_path, sizeof(csv_path), "%s\\%s", dir, CSV_FILE_NAME);
+	return csv_exists(csv_path);
+}
+
+// 决定去哪个 CSV 读名单
+// 先看 KCS.exe 旁边 再看 KCS.exe 的上一级 都没有就返回 0
+static int csv_path_init(void) {
+	char exe_path[PATH_LEN];
+
+	if(GetModuleFileNameA(NULL, exe_path, sizeof(exe_path)) == 0) {
+		return 0;
+	}
+
+	// 砍掉 exe 文件名 剩下所在目录
+	char *slash = strrchr(exe_path, '\\');
+	if(slash == NULL) {
+		return 0;
+	}
+	*slash = '\0';
+
+	// 一、exe 旁边
+	if(csv_in_dir(exe_path)) {
+		return 1;
+	}
+
+	// 二、exe 的上一级
+	slash = strrchr(exe_path, '\\');
+	if(slash != NULL) {
+		*slash = '\0';
+		if(csv_in_dir(exe_path)) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
 
 int main(){
 	printf("\n");
@@ -19,11 +69,20 @@ int main(){
 	printf("┃                                               ┃\n");
 	printf("┃                   2025.12                     ┃\n");
 	printf("┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n\n");
-	printf("正在由 %s 导入舰队信息\n", FILENAME);
+	if(csv_path_init() == 0) {
+		printf("\033[31m没有找到舰娘名单\033[0m\n");
+		Sleep(300);
+		return 1;
+	}
+	printf("正在由 %s 导入舰队信息\n", csv_path);
 	// CSV 文件真实行数统计
 	CSVLineCount();
 	// CSV 文件读取
-	CSVRead();
+	if(CSVRead() != 0) {
+		printf("\033[31m舰队名单读取失败 程序退出\033[0m\n");
+		Sleep(300);
+		return 1;
+	}
 	// 有用数据选取 拷贝进结构体
 	CSVUsefulDataPick();
 	printf("\033[32m舰队信息导入成功!\033[0m\n");
@@ -48,6 +107,7 @@ int main(){
 			Kanmutsu_copy[i].sea = 0;
 		}
 		printf("★ 舰娘海域派遣信息已重置 ★\n");
+		CSVSave(); // 重置结果立刻写回 CSV
 
 	}  else if (seaid_reset == 0) { // 此时不重置海域信息
 		printf("★ 舰娘海域派遣信息不重置 ★\n");
@@ -100,4 +160,5 @@ int main(){
 	}
 
 	Sleep(300);
+	return 0;
 }

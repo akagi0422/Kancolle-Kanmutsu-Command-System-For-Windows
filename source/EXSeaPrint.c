@@ -36,8 +36,17 @@ int EXSeaPrint() {
         scanf("%d", &sea_selectid);
         if(sea_selectid != 999) { // 999 应该够多了 肯定不会有 999 个贴条的
             // 输入海域编号
+            // 编号先卡在数组范围内 越界就会读到 sea_name 以外的内存
+            if(sea_selectid < 0 || sea_selectid >= MAX_SEA) {
+                printf("\033[31m★ 海域编号 %d 超出范围 请输入 0 - %d ★\033[0m\n", sea_selectid, MAX_SEA - 1);
+                continue;
+            }
             printf("★ 当前选择海域 %d ★\n", sea_selectid);
-            printf("★ %s ★\n", sea_name[sea_selectid]);
+            if(sea_selectid <= EXSea_num) {
+                printf("★ %s ★\n", sea_name[sea_selectid]);
+            } else {
+                printf("★ 未命名海域 ★\n");
+            }
 
         
             // 检查海域是否锁船

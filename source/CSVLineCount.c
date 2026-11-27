@@ -3,8 +3,8 @@
 
 int CSVLineCount() {
 	//	打开 KanmutsuList
-	// printf("CSVLineCount 打开文件 文件路径为：%s\n", FILENAME);
-	FILE *file = fopen(FILENAME, "r");
+	// printf("CSVLineCount 打开文件 文件路径为：%s\n", csv_path);
+	FILE *file = fopen(csv_path, "r");
 	if(file == NULL) {
 		printf("\033[33mCSVLineCount 打开文件 文件打开失败\033[0m\n");
 		return 1;
@@ -31,4 +31,3 @@ int CSVLineCount() {
 	// printf("CSVLineCount 关闭文件 文件已关闭\n");
 	return TureRows;
 }
-

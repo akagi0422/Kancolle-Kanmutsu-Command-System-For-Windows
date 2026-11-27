@@ -1,5 +1,6 @@
 #include "EXSeaSet.h"
 #include "FileSet.h"
+#include "CSVSave.h"
 
 int EXSeaSet() {
 	// 贴条数目（及名称）设置
@@ -395,6 +396,7 @@ int EXSeaSet() {
 										if(change_flag == 1) {
 											printf("★ 已确认更改 舰娘 %d 前往海域 %d ★\n\n", Kanmutsu_copy[ship_find_index].ID, i);
 											Kanmutsu_copy[ship_find_index].sea = i;
+											CSVSave(); // 改动立刻写回 CSV
 										} else if(change_flag == 0) {
 											printf("★ 已放弃更改 ★\n\n");
 										} else {
@@ -402,6 +404,7 @@ int EXSeaSet() {
 										}
 								} else { // 待机中 直接锁
 									Kanmutsu_copy[ship_find_index].sea = i; // 锁船
+									CSVSave(); // 锁船结果立刻写回 CSV
 								}
 							} else { // 没这条船
 								printf("\033[31m★ 未找到 舰ID 为 %d 的舰娘 ★\033[0m\n\n", selected_id);
@@ -489,6 +492,7 @@ int EXSeaSet() {
 									if(change_flag == 1) {
 										printf("已取消 舰娘 %d 派遣计划\n\n", Kanmutsu_copy[ship_find_index].ID);
 										Kanmutsu_copy[ship_find_index].sea = 0;
+										CSVSave(); // 取消派遣结果立刻写回 CSV
 										// 打印当前海域锁船信息以供参考
 										for(int j = 1; j < TureRows; j++) {
 											if(Kanmutsu_copy[j].sea == i) {
