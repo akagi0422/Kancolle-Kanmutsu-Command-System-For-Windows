@@ -1,0 +1,181 @@
+<Window x:Class="Kcs.AbilityWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="舰娘适性管理" Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Width="1016" Height="728" MinWidth="886" MinHeight="490"
+        FocusManager.FocusedElement="{Binding ElementName=Query}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="FleetStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
+      <Style TargetType="TextBlock" x:Key="Label">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+      </Style>
+      <Style TargetType="TextBlock" x:Key="Value" BasedOn="{StaticResource Label}">
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource FaintText}"/>
+        <Style.Triggers>
+          <Trigger Property="Text" Value="可带">
+            <Setter Property="Foreground" Value="{DynamicResource Green}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+          </Trigger>
+          <Trigger Property="Text" Value="必定"><Setter Property="Foreground" Value="{DynamicResource Teal}"/></Trigger>
+          <Trigger Property="Text" Value="禁用"><Setter Property="Foreground" Value="{DynamicResource Rose}"/></Trigger>
+          <Trigger Property="Text" Value="按阈值"><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Trigger>
+          <Trigger Property="Text" Value="未知"><Setter Property="Foreground" Value="{DynamicResource Muted}"/></Trigger>
+        </Style.Triggers>
+      </Style>
+      <Style TargetType="TextBox" x:Key="Threshold" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Width" Value="55"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="MaxLength" Value="3"/>
+        <Setter Property="Padding" Value="3,0"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="7,0,19,0"/>
+        <Setter Property="InputMethod.IsInputMethodEnabled" Value="False"/>
+        <EventSetter Event="TextChanged" Handler="ThresholdChanged"/>
+      </Style>
+      <Style TargetType="ListBoxItem" x:Key="FormItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="Row" Height="41" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SoftLine}" Background="Transparent">
+                <ContentPresenter/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Selected}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid x:Name="Body" Margin="22,19,22,15">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,16">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="Online" Click="CheckOnline" Margin="0,0,9,0" Style="{StaticResource Primary}"
+                ToolTip="仅在点击时从 api.kcwiki.moe 下载公开 Start2 资料，先预览再更新。不会上传名单。">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Margin="0,0,7,0"/>
+            <TextBlock Text="检查游戏更新"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="Local" Content="导入 Start2.json" Click="ImportStart2" Margin="0,0,9,0"
+                ToolTip="离线读取游戏主数据，预览舰娘及装备适性差异"/>
+        <Button x:Name="Versions" Content="版本记录" Click="ReviewVersions" Margin="0,0,9,0"/>
+        <Button Content="导入 XML" Click="ImportFile" Margin="0,0,9,0"/>
+        <Button Content="导出 XML" Click="ExportFile" ToolTip="可选择导出自定义规则或完整适性库"/>
+      </StackPanel>
+      <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="舰娘适性管理" FontSize="22" FontWeight="Bold"/>
+        <TextBlock x:Name="Version" Style="{StaticResource Label}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </DockPanel>
+    <Border Grid.Row="1" CornerRadius="9" Background="{DynamicResource BlueFill}" Padding="15,11" Margin="0,0,0,14">
+      <DockPanel>
+        <Button x:Name="ApplyThresholds" DockPanel.Dock="Right" Content="应用阈值" Click="SaveThresholds" Height="33" Padding="12,0"/>
+        <Button DockPanel.Dock="Right" Content="默认值" Style="{StaticResource Flat}" Margin="0,0,8,0"
+                Foreground="{DynamicResource BlueInk}" Click="DefaultThresholds"/>
+        <TextBlock Text="全局阈值" FontWeight="SemiBold" Foreground="{DynamicResource BlueInk}" VerticalAlignment="Center" Margin="0,0,21,0"/>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Style="{StaticResource Label}" Text="海防舰对潜 &gt;"/>
+          <TextBox x:Name="Escort" Style="{StaticResource Threshold}" AutomationProperties.Name="海防舰对潜阈值"/>
+          <TextBlock Style="{StaticResource Label}" Text="其他对潜 &gt;"/>
+          <TextBox x:Name="Other" Style="{StaticResource Threshold}" AutomationProperties.Name="其他舰种对潜阈值"/>
+          <TextBlock Style="{StaticResource Label}" Text="高运 &gt;"/>
+          <TextBox x:Name="Luck" Style="{StaticResource Threshold}" AutomationProperties.Name="幸运阈值"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="14,13">
+          <Button x:Name="Add" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="CreateForm" Content="＋ 新增形态"/>
+          <ComboBox x:Name="Scope" Width="164" DockPanel.Dock="Right" SelectionChanged="Filter" Margin="10,0,10,0"
+                    AutomationProperties.Name="适性来源"/>
+          <TextBlock x:Name="Total" DockPanel.Dock="Right" Style="{StaticResource Label}" Margin="15,0,5,0"/>
+          <Grid>
+            <TextBox x:Name="Query" TextChanged="Filter" AutomationProperties.Name="搜索适性" Padding="33,0,32,0" MaxLength="100"/>
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" HorizontalAlignment="Left" Foreground="{DynamicResource Muted}"
+                       FontSize="14" Margin="11,0" IsHitTestVisible="False"/>
+            <TextBlock x:Name="Hint" Style="{StaticResource Label}" Text="舰名、假名、拼音或舰种" IsHitTestVisible="False" Margin="33,0,0,0"/>
+            <Button x:Name="Clear" Style="{StaticResource Flat}" HorizontalAlignment="Right" Content="×" FontSize="18"
+                    ToolTip="清空搜索" Click="ClearQuery" Margin="0,0,4,0"/>
+          </Grid>
+        </DockPanel>
+        <Border Grid.Row="1" Background="{DynamicResource HeaderFill}">
+          <Grid Margin="15,0,17,0" TextElement.Foreground="{DynamicResource Muted}" TextElement.FontSize="13">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="55"/><ColumnDefinition Width="64"/><ColumnDefinition Width="68"/><ColumnDefinition Width="68"/><ColumnDefinition Width="61"/><ColumnDefinition Width="61"/><ColumnDefinition Width="85"/><ColumnDefinition Width="79"/><ColumnDefinition Width="58"/></Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="改装形态" TextAlignment="Left" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="舰种" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="大发" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="3" Text="内火艇" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Text="运输桶" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="5" Text="水战" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="6" Text="水爆" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="7" Text="先制对潜" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="8" Text="来源" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="9" Text="操作" TextAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <ListBox Grid.Row="2" x:Name="Forms" Background="Transparent" BorderThickness="0" Padding="0"
+                 ItemContainerStyle="{StaticResource FormItem}" IsTextSearchEnabled="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Visible" VirtualizingStackPanel.VirtualizationMode="Recycling"
+                 PreviewKeyDown="ListKey" MouseDoubleClick="DoubleClick">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="15,0,0,0" ToolTip="{Binding Detail}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="55"/><ColumnDefinition Width="64"/><ColumnDefinition Width="68"/><ColumnDefinition Width="68"/><ColumnDefinition Width="61"/><ColumnDefinition Width="61"/><ColumnDefinition Width="85"/><ColumnDefinition Width="79"/><ColumnDefinition Width="58"/></Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,4,0" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="1" Text="{Binding Type}" Style="{StaticResource Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding Values[0]}" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Column="3" Text="{Binding Values[1]}" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Column="4" Text="{Binding Values[2]}" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Column="5" Text="{Binding Values[3]}" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Column="6" Text="{Binding Values[4]}" Style="{StaticResource Value}"/>
+                <TextBlock Grid.Column="7" Text="{Binding Values[5]}" Style="{StaticResource Value}"/>
+                <Border x:Name="Badge" Grid.Column="8" Background="{DynamicResource BadgeFill}" CornerRadius="5" Padding="8,4"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock x:Name="BadgeText" Text="{Binding Source}" Foreground="{DynamicResource BadgeText}" FontSize="12"/>
+                </Border>
+                <Button Grid.Column="9" Style="{StaticResource Flat}" Content="编辑" Foreground="{DynamicResource Accent}"
+                        Click="Edit" FontWeight="SemiBold" FontSize="13"/>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Source}" Value="自定义">
+                  <Setter TargetName="Badge" Property="Background" Value="{DynamicResource VioletFill}"/>
+                  <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource Violet}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Source}" Value="Start2">
+                  <Setter TargetName="Badge" Property="Background" Value="{DynamicResource GreenFill}"/>
+                  <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource Green}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Source}" Value="待确认">
+                  <Setter TargetName="Badge" Property="Background" Value="{DynamicResource AmberFill}"/>
+                  <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource Amber}"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="Empty" Grid.Row="2" Text="没有符合条件的形态" Foreground="{DynamicResource Muted}" 
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+      </Grid>
+    </Border>
+    <DockPanel Grid.Row="3" Margin="0,14,0,0">
+      <Button DockPanel.Dock="Right" Content="完成" Width="90" IsCancel="True"/>
+      <ProgressBar x:Name="Busy" Visibility="Collapsed" IsIndeterminate="True" Width="80" Height="5" Margin="0,0,10,0"/>
+      <TextBlock x:Name="Notice" Style="{StaticResource Label}" Margin="0,0,12,0" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+  </Grid>
+</Window>

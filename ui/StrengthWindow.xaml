@@ -1,0 +1,219 @@
+<Window x:Class="Kcs.StrengthWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="剩余战力  ·  KCS" Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner"
+        Width="882" Height="796" MinWidth="747" MinHeight="506" ShowInTaskbar="False" PreviewKeyDown="Escape">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="FleetStyles.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
+      <Style x:Key="Small" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      </Style>
+      <Style x:Key="Metric" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Height" Value="27"/>
+        <Setter Property="Padding" Value="4,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <EventSetter Event="Click" Handler="ViewShips"/>
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding HasData}" Value="False">
+            <Setter Property="IsEnabled" Value="False"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                  <TextBlock Text="—" Foreground="{DynamicResource FaintText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="SummaryNumber" TargetType="Button" BasedOn="{StaticResource Metric}">
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="FontSize" Value="25"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+      </Style>
+      <DataTemplate x:Key="Bar">
+        <Border Height="6" CornerRadius="3" Background="{DynamicResource Track}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="{Binding FreeWidth}"/>
+              <ColumnDefinition Width="{Binding HoldWidth}"/>
+              <ColumnDefinition Width="{Binding UsedWidth}"/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{Binding Color, Converter={StaticResource AdaptiveText}}" CornerRadius="3"/>
+            <Border Grid.Column="1" Background="#C19BEB" CornerRadius="2"/>
+          </Grid>
+        </Border>
+      </DataTemplate>
+      <DataTemplate x:Key="AbilityCard">
+        <Border Background="{DynamicResource Surface}" CornerRadius="10" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                Margin="4,0" Padding="13,11,13,7" ToolTip="{Binding Hint}">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{Binding Color, Converter={StaticResource AdaptiveText}}"/>
+              <TextBlock Style="{StaticResource Small}" Text="剩余" HorizontalAlignment="Right"/>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="-4,1,0,6">
+              <Button Style="{StaticResource SummaryNumber}" Content="{Binding Remaining}" Tag="Remaining"
+                      ToolTip="查看未分配名单" FontSize="27" Height="38" Foreground="{Binding Color, Converter={StaticResource AdaptiveText}}"/>
+              <TextBlock Text=" / " FontSize="13" Foreground="{DynamicResource FaintText}" Margin="0,10,2,0"/>
+              <Button Style="{StaticResource Metric}" Tag="Total" Content="{Binding Total}"
+                      Foreground="{DynamicResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,2" ToolTip="查看该能力全部舰娘"/>
+            </StackPanel>
+            <ContentPresenter ContentTemplate="{StaticResource Bar}" Content="{Binding}"/>
+            <DockPanel Margin="0,5,-3,0" LastChildFill="False">
+              <TextBlock Style="{StaticResource Small}" Text="保留"/>
+              <Button Style="{StaticResource Metric}" Content="{Binding Reserved}" Tag="Reserved" ToolTip="查看未分配的保留舰娘"
+                      Foreground="{DynamicResource Violet}" FontSize="13" FontWeight="SemiBold"/>
+              <Button DockPanel.Dock="Right" Style="{StaticResource Metric}" Content="{Binding Available}" Tag="Available"
+                      ToolTip="查看可调配舰娘" Foreground="{DynamicResource Green}" FontSize="13" FontWeight="SemiBold"/>
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" Text="可调配"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid Margin="20,14,20,17">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,13">
+      <Button x:Name="BackButton" DockPanel.Dock="Right" Content="返回名单" Click="Back" Height="33" FontSize="13" ToolTip="返回名单  (Esc)"/>
+      <TextBlock Text="剩余战力" VerticalAlignment="Center" FontWeight="Bold" FontSize="23"/>
+      <Border Background="{DynamicResource Line}" Width="1" Height="16" Margin="14,0"/>
+      <TextBlock Text="{Binding EventName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding EventName}"
+                 Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+    </DockPanel>
+    <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+            CornerRadius="11" Padding="0,10,0,8">
+      <UniformGrid Columns="5" DataContext="{Binding Fleet}">
+        <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="0,0,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Small}" Text="舰队总数" HorizontalAlignment="Center"/>
+            <Button x:Name="AllTotal" Style="{StaticResource SummaryNumber}" Content="{Binding Total}" Tag="Total"
+                    Foreground="{DynamicResource Ink}" ToolTip="查看全舰队" MinWidth="75" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="1,0,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Small}" Text="已分配" HorizontalAlignment="Center"/>
+            <Button x:Name="AllAssigned" Style="{StaticResource SummaryNumber}" Content="{Binding Assigned}" Tag="Assigned"
+                    Foreground="{DynamicResource Muted}" ToolTip="查看已分配舰娘" MinWidth="75" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="1,0,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Small}" Text="未分配" HorizontalAlignment="Center"/>
+            <Button x:Name="AllRemaining" Style="{StaticResource SummaryNumber}" Content="{Binding Remaining}" Tag="Remaining"
+                    Foreground="{DynamicResource BlueInk}" ToolTip="查看未分配舰娘" MinWidth="75" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="1,0,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Small}" Text="其中保留" HorizontalAlignment="Center"/>
+            <Button x:Name="AllReserved" Style="{StaticResource SummaryNumber}" Content="{Binding Reserved}" Tag="Reserved"
+                    Foreground="{DynamicResource Violet}" ToolTip="查看未分配的保留舰娘" MinWidth="75" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="1,0,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Small}" Text="可调配" HorizontalAlignment="Center"/>
+            <Button x:Name="AllAvailable" Style="{StaticResource SummaryNumber}" Content="{Binding Available}" Tag="Available"
+                    Foreground="{DynamicResource Green}" ToolTip="查看未分配且未保留的舰娘" MinWidth="75" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+    </Border>
+    <DockPanel Grid.Row="2" Margin="1,14,0,8">
+      <TextBlock Text="按能力" FontSize="16" FontWeight="SemiBold"/>
+      <TextBlock Style="{StaticResource Small}" Text="{Binding Coverage}" HorizontalAlignment="Right"/>
+    </DockPanel>
+    <ItemsControl Grid.Row="3" x:Name="SkillCards" Margin="-4,0" ItemsSource="{Binding Abilities}"
+                  ItemTemplate="{StaticResource AbilityCard}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    </ItemsControl>
+    <DockPanel Grid.Row="4" Margin="1,14,0,8">
+      <TextBlock Text="按舰种" FontSize="16" FontWeight="SemiBold"/>
+      <TextBlock Style="{StaticResource Small}" Text="{Binding Types.Length, StringFormat='共 {0} 类'}" Margin="10,1,0,0"/>
+      <TextBlock Style="{StaticResource Small}" HorizontalAlignment="Right" Text="可调配 = 未分配 − 其中保留　·　点击数字查看名单"/>
+    </DockPanel>
+    <Border Grid.Row="5" Background="{DynamicResource Surface}" CornerRadius="10" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderFill}" CornerRadius="10,10,0,0">
+          <Grid x:Name="TypeHeading" Height="33" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="2.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="1.9*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="舰种" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <TextBlock Grid.Column="1" Text="总数" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="已分配" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="3" Text="未分配" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="4" Text="其中保留" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="5" Text="可调配" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="6" Text="剩余占比" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <ItemsControl x:Name="ByType" ItemsSource="{Binding Types}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{DynamicResource SoftLine}" BorderThickness="0,0,0,1" Height="34">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                      <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="2.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="1.9*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="13,0,0,0">
+                      <Border Background="{DynamicResource BadgeFill}" Width="35" Height="21" Margin="0,0,9,0" CornerRadius="4">
+                        <TextBlock Text="{Binding Code}" FontSize="11" Foreground="{DynamicResource BadgeText}" VerticalAlignment="Center"
+                                   FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                      </Border>
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13"
+                                 TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                    </DockPanel>
+                    <Button Grid.Column="1" Style="{StaticResource Metric}" Content="{Binding Total}" Tag="Total"
+                            Foreground="{DynamicResource Ink}" ToolTip="查看该舰种全部舰娘"/>
+                    <Button Grid.Column="2" Style="{StaticResource Metric}" Content="{Binding Assigned}" Tag="Assigned"
+                            Foreground="{DynamicResource Muted}" ToolTip="查看已分配舰娘"/>
+                    <Button Grid.Column="3" Style="{StaticResource Metric}" Content="{Binding Remaining}" Tag="Remaining"
+                            Foreground="{DynamicResource BlueInk}" FontWeight="SemiBold" ToolTip="查看未分配舰娘"/>
+                    <Button Grid.Column="4" Style="{StaticResource Metric}" Content="{Binding Reserved}" Tag="Reserved"
+                            Foreground="{DynamicResource Violet}" FontWeight="SemiBold" ToolTip="查看未分配的保留舰娘"/>
+                    <Button Grid.Column="5" Style="{StaticResource Metric}" Content="{Binding Available}" Tag="Available"
+                            Foreground="{DynamicResource Green}" FontWeight="SemiBold" ToolTip="查看未分配且未保留的舰娘"/>
+                    <DockPanel Grid.Column="6" Margin="8,0,12,0" VerticalAlignment="Center"
+                               ToolTip="绿色为可调配，紫色为后段保留，灰色为已分配">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" Style="{StaticResource Small}"
+                                 TextAlignment="Right" Width="40"/>
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Bar}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

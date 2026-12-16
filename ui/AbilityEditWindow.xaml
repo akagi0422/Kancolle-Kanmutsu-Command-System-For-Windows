@@ -1,0 +1,98 @@
+<Window x:Class="Kcs.AbilityEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑舰娘适性" Style="{StaticResource BaseWindow}" Background="{DynamicResource Surface}"
+        ShowInTaskbar="False" Width="580" Height="617" MinWidth="552" MinHeight="425"
+        WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <Style x:Key="Option" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Button" Background="Transparent" Margin="2" Width="92" Height="30" CornerRadius="5">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Button" Property="Background" Value="{DynamicResource Selected}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Button" Property="Background" Value="{DynamicResource PrimaryFill}"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Button" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Button" Property="BorderThickness" Value="1"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="22,13" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Paper}">
+      <DockPanel>
+        <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="保存" Style="{StaticResource Primary}" Width="84" IsDefault="True" Click="Save"/>
+        <Button DockPanel.Dock="Right" Content="取消" Width="78" IsCancel="True" Margin="0,0,10,0"/>
+        <Button x:Name="Restore" Style="{StaticResource Flat}" Foreground="{DynamicResource Accent}" Click="Reset"
+                Content="恢复默认" HorizontalAlignment="Left" ToolTip="清除本形态全部自定义项目，保存后生效"/>
+      </DockPanel>
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="22,19,22,11">
+        <TextBlock x:Name="Heading" Text="编辑舰娘适性" FontWeight="Bold" FontSize="21"/>
+        <TextBlock x:Name="Info" FontSize="13" Margin="0,6,0,14" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+        <Grid Margin="0,0,0,13">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/></Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="完整改装名" Margin="0,0,0,6" FontSize="13"/>
+            <TextBox x:Name="FormName" MaxLength="100" FontWeight="SemiBold" AutomationProperties.Name="完整改装名"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="舰种" Margin="0,0,0,6" FontSize="13"/>
+            <ComboBox x:Name="FormType" AutomationProperties.Name="舰种">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+        <Border Background="{DynamicResource HeaderFill}" CornerRadius="6" Height="30">
+          <DockPanel Margin="10,0" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
+            <TextBlock Text="能力" Width="85" VerticalAlignment="Center"/>
+            <TextBlock x:Name="DefaultLabel" Text="默认规则" VerticalAlignment="Center"/>
+            <TextBlock Text="自定义规则" TextAlignment="Center" Width="282" DockPanel.Dock="Right"
+                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+        <ItemsControl x:Name="Options">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Height="46" BorderBrush="{DynamicResource SoftLine}" BorderThickness="0,0,0,1">
+                <DockPanel Margin="10,0,5,0">
+                  <ListBox DockPanel.Dock="Right" ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                           AutomationProperties.Name="{Binding Name}" Height="36" VerticalAlignment="Center"
+                           Background="{DynamicResource Paper}" Padding="0" BorderThickness="0"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                           ItemContainerStyle="{StaticResource Option}" IsTextSearchEnabled="False">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                  </ListBox>
+                  <TextBlock Text="{Binding Name}" Width="85" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding DefaultValue}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="Feedback" TextWrapping="Wrap" FontSize="12" Margin="1,10,0,0" Foreground="{DynamicResource Muted}"/>
+        <CheckBox x:Name="ApproveChange" Visibility="Collapsed" Foreground="{DynamicResource Rose}" FontWeight="SemiBold"
+                  Content="我已核对，确认更改这些自定义规则" Margin="1,9,0,0"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -1,0 +1,101 @@
+<Window x:Class="Kcs.MarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="舰娘标记与备注" Style="{StaticResource BaseWindow}" Background="{DynamicResource Surface}"
+        Width="492" Height="464" MinWidth="446" MinHeight="390"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Resources>
+    <Style x:Key="Flag" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border Name="tile" Background="{DynamicResource HeaderFill}" BorderBrush="{DynamicResource Line}"
+                    CornerRadius="8" BorderThickness="1" Height="49" Padding="12,0">
+              <DockPanel VerticalAlignment="Center">
+                <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="17"
+                           Text="{TemplateBinding Tag}" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                <Border DockPanel.Dock="Right" Width="16" Height="16" BorderBrush="{DynamicResource CheckLine}" Name="box"
+                        Background="{DynamicResource Surface}" BorderThickness="1" CornerRadius="4">
+                  <Path x:Name="tick" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ContentPresenter TextElement.FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="tile" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter TargetName="tile" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter TargetName="box" Property="Background" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter TargetName="box" Property="BorderThickness" Value="0"/>
+                <Setter TargetName="tick" Property="Data" Value="M0,4 L3.5,7.5 10,0.5"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="{x:Null}">
+                <Setter TargetName="box" Property="Background" Value="#7B8BA3"/>
+                <Setter TargetName="tick" Property="Data" Value="M0,0 L8,0"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="tile" Property="BorderBrush" Value="#85A9EE"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="tile" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel Margin="24,19,24,0">
+      <TextBlock x:Name="ShipTitle" FontSize="21" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Detail" Foreground="{DynamicResource Muted}" Margin="0,4,0,16"
+                 FontSize="13" TextTrimming="CharacterEllipsis"/>
+      <UniformGrid Columns="2">
+        <CheckBox x:Name="FavoriteBox" Content="关键舰娘" Style="{StaticResource Flag}" Tag="&#xE735;"
+                  Margin="0,0,5,0" Foreground="{DynamicResource Amber}" Background="{DynamicResource AmberFill}"/>
+        <CheckBox x:Name="ReserveBox" Content="保留至后段" Style="{StaticResource Flag}" Tag="&#xE72E;"
+                  Margin="5,0,0,0" Foreground="{DynamicResource Violet}" Background="{DynamicResource VioletFill}"/>
+      </UniformGrid>
+      <TextBlock x:Name="MarkHint" FontSize="12" Margin="0,9,0,17" Foreground="{DynamicResource Muted}"
+                 Text="分配贴条前会提醒你确认保留舰娘。星标仅用于收藏。"/>
+      <DockPanel Margin="0,0,0,8">
+        <CheckBox DockPanel.Dock="Right" x:Name="ReplaceNote" Content="统一替换备注" FontSize="13"
+                  Foreground="{DynamicResource Accent}" VerticalContentAlignment="Center" Cursor="Hand"/>
+        <TextBlock FontWeight="SemiBold" Text="自定义备注"/>
+      </DockPanel>
+    </StackPanel>
+    <Grid Grid.Row="1" Margin="24,0,24,16">
+      <TextBox x:Name="NoteBox" Height="Auto" Padding="12,9" FontSize="14"
+               VerticalContentAlignment="Stretch" TextWrapping="Wrap" AcceptsReturn="True"
+               VerticalScrollBarVisibility="Auto" AutomationProperties.Name="自定义备注"
+               IsEnabled="{Binding ElementName=ReplaceNote, Path=IsChecked}"/>
+      <TextBlock x:Name="NoteHint" Margin="13,10" Foreground="{DynamicResource FaintText}" TextWrapping="Wrap" FontSize="13"
+                 IsHitTestVisible="False" Text="例如，留给 E5 后段，和二号机分开使用">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Text, ElementName=NoteBox}" Value="">
+                <Setter Property="Visibility" Value="Visible"/>
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+    </Grid>
+    <Border Grid.Row="2" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,1,0,0" Padding="24,14">
+      <DockPanel>
+        <Button x:Name="SaveButton" Content="保存" Width="84" Style="{StaticResource Primary}"
+                DockPanel.Dock="Right" IsDefault="True" Click="Save"/>
+        <Button Content="取消" Width="76" Margin="0,0,10,0" DockPanel.Dock="Right" IsCancel="True"/>
+        <TextBlock Text="按舰 ID 随名单保存" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,188 @@
+<Window x:Class="Kcs.UpdateWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="POI 增量更新  ·  KCS"
+        Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Width="974" Height="692" MinWidth="824" MinHeight="505" PreviewKeyDown="Keys">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="FleetStyles.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
+      <Style x:Key="Sub" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      </Style>
+      <Style x:Key="Tab" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Margin" Value="0,0,3,0"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="RadioButton">
+              <Border x:Name="bg" Background="Transparent" Padding="10,7" CornerRadius="6">
+                <ContentPresenter/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="{DynamicResource Selected}"/></Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="bg" Property="Background" Value="{DynamicResource PrimaryFill}"/>
+                  <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+        <EventSetter Event="Checked" Handler="Filter"/>
+      </Style>
+      <Style x:Key="Batch" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid Margin="21,17,21,16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,13">
+      <Border DockPanel.Dock="Right" Background="{DynamicResource BlueFill}" Padding="13,6" CornerRadius="7" VerticalAlignment="Center">
+        <TextBlock x:Name="Totals" Foreground="{DynamicResource BlueInk}" FontWeight="SemiBold"/>
+      </Border>
+      <StackPanel>
+        <TextBlock Text="POI 增量更新" FontWeight="Bold" FontSize="22"/>
+        <TextBlock x:Name="Files" Style="{StaticResource Sub}" Margin="0,5,14,0"/>
+      </StackPanel>
+    </DockPanel>
+    <Border Grid.Row="1" Background="{DynamicResource BlueFill}" CornerRadius="9" Padding="13,10" Margin="0,0,0,12">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{DynamicResource BlueInk}" Margin="0,0,10,0"/>
+        <StackPanel>
+          <TextBlock x:Name="Guide" Foreground="{DynamicResource BlueInk}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="按舰 ID 更新整条 POI 记录。保留星标、后段保留和备注。冲突默认沿用当前贴条，可逐艘更改。"
+                     Foreground="{DynamicResource BadgeText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          <DockPanel x:Name="PendingBar" Margin="0,6,0,0" Visibility="Collapsed">
+            <ComboBox x:Name="AfterUpdate" DockPanel.Dock="Right" Width="150" Height="30" Margin="8,0,0,0"
+                      AutomationProperties.Name="待确认形态处理方式"/>
+            <TextBlock x:Name="PendingText" VerticalAlignment="Center" Foreground="{DynamicResource Warning}"
+                       FontSize="13" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="2" Background="{DynamicResource Surface}" CornerRadius="10" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="32"/><RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="11,11,9,10">
+          <StackPanel x:Name="Bulk" DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="AllLocal" Style="{StaticResource Batch}" Content="全部保留" ToolTip="所有冲突都保留本地贴条" Click="ChooseAll"/>
+            <Button x:Name="AllPoi" Style="{StaticResource Batch}" Content="全部用 POI" ToolTip="所有冲突都改用 POI 贴条" Click="ChooseAll"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="AllChanges" Style="{StaticResource Tab}" ToolTip="按舰 ID 去重。同一艘可同时有贴条冲突和属性更新。"/>
+            <RadioButton x:Name="Conflicts" Style="{StaticResource Tab}" Foreground="{DynamicResource Warning}"/>
+            <RadioButton x:Name="Changed" Style="{StaticResource Tab}" Foreground="{DynamicResource BlueInk}" ToolTip="含改装、等级、其他属性变化及新增贴条，也可能同时存在冲突。"/>
+            <RadioButton x:Name="Added" Style="{StaticResource Tab}" Foreground="{DynamicResource Green}"/>
+            <RadioButton x:Name="Missing" Style="{StaticResource Tab}" Foreground="{DynamicResource Rose}"/>
+          </StackPanel>
+        </DockPanel>
+        <Border Grid.Row="1" Background="{DynamicResource BadgeFill}" Padding="13,0,30,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="87"/><ColumnDefinition Width="2.4*"/><ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/><ColumnDefinition Width="130"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Sub}" Text="变更类型"/>
+            <TextBlock Grid.Column="1" Style="{StaticResource Sub}" Text="舰娘与变化"/>
+            <TextBlock Grid.Column="2" Style="{StaticResource Sub}" Text="当前贴条"/>
+            <TextBlock Grid.Column="3" Style="{StaticResource Sub}" Text="POI 贴条"/>
+            <TextBlock Grid.Column="4" Style="{StaticResource Sub}" Text="处理方式" Margin="9,0,0,0"/>
+          </Grid>
+        </Border>
+        <ListBox x:Name="Changes" Grid.Row="2" BorderThickness="0" Background="Transparent" Margin="0,0,0,6"
+                 ScrollViewer.VerticalScrollBarVisibility="Visible" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 HorizontalContentAlignment="Stretch" AutomationProperties.Name="增量更新预览">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+              <Setter Property="Focusable" Value="False"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                    <Border Padding="13,8" BorderBrush="{DynamicResource SoftLine}" BorderThickness="0,0,0,1">
+                      <ContentPresenter/>
+                    </Border>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="87"/><ColumnDefinition Width="2.4*"/><ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="130"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="badge" Background="{DynamicResource BlueFill}" CornerRadius="5" Width="67" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="0,5">
+                  <TextBlock x:Name="kind" Text="{Binding Kind}" Foreground="{DynamicResource BlueInk}" TextAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                  <DockPanel LastChildFill="False">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Id, StringFormat='  #{0}'}" Style="{StaticResource Sub}"/>
+                  </DockPanel>
+                  <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Sub}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" Text="{Binding Local}" ToolTip="{Binding Local}"
+                           Margin="0,0,8,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="13" Text="{Binding Incoming}" ToolTip="{Binding Incoming}"
+                           Margin="0,0,8,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="advice" Grid.Column="4" Margin="9,0,0,0" Text="{Binding Advice}" Style="{StaticResource Sub}"/>
+                <ComboBox x:Name="Resolution" Grid.Column="4" VerticalAlignment="Center" Height="33" FontSize="13"
+                          Visibility="Collapsed" BorderBrush="{DynamicResource WarningLine}" SelectedIndex="{Binding Choice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          AutomationProperties.Name="冲突处理">
+                  <ComboBoxItem Content="保留当前"/>
+                  <ComboBoxItem Content="采用 POI"/>
+                </ComboBox>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding New}" Value="True">
+                  <Setter TargetName="badge" Property="Background" Value="{DynamicResource GreenFill}"/>
+                  <Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Green}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Missing}" Value="True">
+                  <Setter TargetName="badge" Property="Background" Value="{DynamicResource RoseFill}"/>
+                  <Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Rose}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Conflict}" Value="True">
+                  <Setter TargetName="badge" Property="Background" Value="{DynamicResource AmberFill}"/>
+                  <Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Warning}"/>
+                  <Setter TargetName="Resolution" Property="Visibility" Value="Visible"/>
+                  <Setter TargetName="advice" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+      </Grid>
+    </Border>
+    <DockPanel Grid.Row="3" Margin="0,15,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Click="Cancel" Content="取消" Width="78" Margin="10,0"/>
+        <Button x:Name="ApplyButton" Click="Apply" Style="{StaticResource Primary}" Content="确认更新" Width="112"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <CheckBox x:Name="Acknowledge" Checked="Consent" Unchecked="Consent" Foreground="{DynamicResource Rose}" FontSize="13"
+                  FontWeight="SemiBold" Margin="0,0,0,5"/>
+        <TextBlock x:Name="Footnote" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

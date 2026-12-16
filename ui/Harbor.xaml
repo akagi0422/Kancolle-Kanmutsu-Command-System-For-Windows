@@ -1,0 +1,51 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- A small harbor at dusk, drawn at sidebar scale. -->
+  <DrawingImage x:Key="Harbor">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Geometry="M0,0H224V149H0Z">
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint=".35,0" EndPoint=".55,1">
+              <GradientStop Color="#132D58" Offset="0"/>
+              <GradientStop Color="#305798" Offset=".4"/>
+              <GradientStop Color="#6B9BE2" Offset=".66"/>
+              <GradientStop Color="#9CD6FC" Offset=".79"/>
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#475088CF" Geometry="M0,60 L87,70 0,69 Z M45,82 L128,75 176,76 121,79Z M198,58 L224,54 224,60Z"/>
+        <GeometryDrawing Brush="#8DD4E8FF" Geometry="M0,78 L42,82 5,81Z M134,88 L201,81 175,86Z M53,94 L92,92 126,94Z"/>
+        <GeometryDrawing Brush="#FFEBC2">
+          <GeometryDrawing.Geometry><EllipseGeometry Center="156,95" RadiusX="12" RadiusY="12"/></GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#507FC6" Geometry="M0,89L35,95 44,99 66,95 92,105 111,107 136,105 141,101 154,103 172,99 183,100 210,92 224,87V115H0Z"/>
+        <GeometryDrawing Brush="#3762A5" Geometry="M0,89L59,106 67,105 78,109 95,110 114,112 143,108 169,109 202,98 224,95V116H0Z"/>
+        <GeometryDrawing Brush="#254983" Geometry="M122,114 L150,109 168,108 186,102 194,102 207,96 224,92V116H122Z"/>
+        <GeometryDrawing Geometry="M0,113H224V149H0Z">
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+              <GradientStop Color="#457ECD" Offset="0"/>
+              <GradientStop Color="#213F77" Offset=".64"/>
+              <GradientStop Color="#152D51" Offset="1"/>
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#568BD4" Geometry="M47,116H129L89,118Z M83,119L156,118 101,120Z M55,127L138,124 134,126Z M177,120L224,119V121Z M187,126H224V128Z"/>
+        <GeometryDrawing Brush="#ACD8FF" Geometry="M81,113H154L106,114Z M152,116H212L168,117Z M80,123L135,122 127,123Z M151,127L178,126 170,127Z M45,131H94L85,132Z"/>
+        <GeometryDrawing Brush="#FFDEAD" Geometry="M142,114H171L153,115Z M145,117H164L157,118Z M148,120H168L154,121Z M136,124H167L142,125Z M154,130H170L165,131Z"/>
+        <GeometryDrawing Brush="#223F73" Geometry="M0,96L23,102 40,90 64,98 77,108 90,111 101,118 0,124Z"/>
+        <!-- Keeper's house and light -->
+        <GeometryDrawing Brush="#173460" Geometry="M15,106V95L24,87 32,94V104Z M50,107V99L62,94 76,101V108Z"/>
+        <GeometryDrawing Brush="#DEECFF" Geometry="M39,75H48L52,104H35Z M54,101H71V108H54Z"/>
+        <GeometryDrawing Brush="#6F9DD6" Geometry="M39,76H44L42,104H35Z M54,101H61V107H54Z"/>
+        <GeometryDrawing Brush="#173460" Geometry="M38,83H49L50,89H37Z M35,74H52L49,78H38Z M36,66L43,61 43,58H44V61L51,66Z M38,66H49V74H38Z M41,105V97H45V105Z M57,107V103H60V107Z M52,101L60,95 74,96 80,101Z"/>
+        <GeometryDrawing Brush="#FFE297" Geometry="M40,67H47V73H40Z M25,96H28V99H25Z M66,103H69V106H66Z"/>
+        <GeometryDrawing Brush="#42FFF9CF" Geometry="M47,68L128,58 128,78 47,72Z"/>
+        <GeometryDrawing Brush="#152D51" Geometry="M0,96 L9,97 14,102 23,102 27,99 47,102 51,105 70,107 75,112 82,113 90,120 112,125 78,126 69,129 45,131 31,134 26,139 7,142 0,144Z"/>
+        <GeometryDrawing Brush="#17345D" Geometry="M224,120 L208,122 195,128 165,133 141,140 224,149Z"/>
+        <GeometryDrawing Brush="#183B6A" Geometry="M88,79Q94,77 97,81Q100,76 106,77Q101,78 97,83Q94,80 88,79Z M109,68Q112,66 115,69Q118,65 121,66L115,71Z M127,82Q130,81 132,83Q134,80 137,81L132,85Z"/>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+</ResourceDictionary>
