@@ -74,7 +74,35 @@ internal static partial class TestUi
             reset();
             scopes.SelectedIndex = 0;
         }
+        // Each choice's preview must agree with switching to it while every other
+        // filter stays fixed. Include a type union and rows failing multiple groups.
+        var types = (ListBox)window.FindName("TypeFilter");
+        foreach (var type in types.Items.Cast<object>().Where(t => new[] { "DD", "CL" }.Contains(Property(t, "Code"))))
+            types.SelectedItems.Add(type);
+        var mark = (ComboBox)window.FindName("MarkFilter");
+        landing.SelectedIndex = transport.SelectedIndex = 1;
+        mark.SelectedIndex = 4;
+        foreach (var toggle in new[] { asw, luck })
+        {
+            if (!toggle.IsEnabled) continue;
+            int estimate = count(toggle.DataContext);
+            toggle.IsChecked = true;
+            Check(fleet.Items.Count == estimate, "Stat preview changed: " + toggle.Name);
+            foreach (var menu in new System.Windows.Controls.Primitives.Selector[] { landing, transport, air, mark })
+            {
+                int start = menu.SelectedIndex;
+                var previewCounts = menu.Items.Cast<object>().Select(count).ToArray();
+                for (int i = 0; i < menu.Items.Count; i++)
+                {
+                    menu.SelectedIndex = i;
+                    Check(fleet.Items.Count == previewCounts[i], menu.Name + " combined preview #" + i);
+                }
+                menu.SelectedIndex = start;
+            }
+        }
+        reset();
         Check(fleet.Items.Count == total && !clear.IsEnabled, "Clear did not restore all abilities");
+        Console.WriteLine("Multi-type and combined filter preview counts passed.");
 
         string file = Path.GetTempFileName();
         var load = window.GetType().GetMethod("LoadFile", BindingFlags.NonPublic | BindingFlags.Instance);

@@ -241,7 +241,7 @@ internal static partial class TestUi
                 "Confirmed reserves counted as remaining");
             var assigned = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Property(row(1), "Ship").GetType()));
             assigned.Add(Property(row(1), "Ship"));
-            Invoke(window, "SaveAssignment", assigned, 0);
+            Invoke(window, "CommitAssignment", assigned, 0, false);
             Check((int)Property(Property(dashboard.DataContext, "Fleet"), "Reserved") == 1 && flag(1, "Reserved"),
                 "Release must restore the held ship in the dashboard");
             File.WriteAllText(file, header + ",对潜,幸运\r\n1,霞改二,かすみ,-1,0,駆逐艦,10,99,NA,31\r\n" +

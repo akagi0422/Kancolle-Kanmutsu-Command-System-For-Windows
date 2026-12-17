@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -38,7 +39,8 @@ namespace Kcs
             var update = new RosterUpdate(current, plan, Roster.Load(source));
             Check(update.Conflicts == 1 && update.Rows.First().Id == 12 && update.Missing == 1 &&
                 update.Rows.Single(r => r.Missing).Id == 19 && update.Matched == 3 && update.Added == 1, "Diff counts");
-            var result = update.Result();
+            Dictionary<int, int> follow;
+            var result = update.Result(out follow);
             CheckBytes(file, Gbk, oldCsv);
             CheckBytes(source, incomingEncoding, newCsv);
             var ships = Roster.FromBytes(file, result.Csv).Ships.ToDictionary(s => s.Id);
@@ -46,8 +48,8 @@ namespace Kcs
                 ships[42].Asw == 101 && ships[42].Luck == 32 && ships[99].Sea == 0 && ships[12].Sea == 3 &&
                 ships[14].Sea == 4 && !ships.ContainsKey(19), "Merge by ID with default local conflicts");
             update.Rows.First().Choice = 1;
-            result = update.Result();
-            log.Record(EditKind.Import, "POI 更新", update.Summary, result, update.FollowLocal());
+            result = update.Result(out follow);
+            log.Record(EditKind.Import, "POI 更新", update.Summary, result, follow);
             CheckBytes(file, incomingEncoding, newCsv.Replace("\"NA\"", "\"2\""));
             CheckBytes(file + ".bak", Gbk, oldCsv);
             CheckBytes(source, incomingEncoding, newCsv);
@@ -64,10 +66,10 @@ namespace Kcs
             Check(log.Move(true) && log.Current.SameAs(result), "Persistent redo of UTF-8 import");
             CheckBytes(file, incomingEncoding, newCsv.Replace("\"NA\"", "\"2\""));
             File.AppendAllText(source, "\n19,夕張改二,ゆうばり,-1,0,軽巡洋艦,10,103,55,120,40,NA", incomingEncoding);
-            var returned = new RosterUpdate(Roster.Load(file), loaded, Roster.Load(source)).Result();
+            var returned = new RosterUpdate(Roster.Load(file), loaded, Roster.Load(source)).Result(out follow);
             Check(Roster.FromBytes(file, returned.Csv).Ships.Single(s => s.Id == 19).Sea == 1 &&
                 !EventPlan.FromBytes(returned.Xml, 4).Absent.ContainsKey(19), "Restore previous tag for returning ID");
-            Expect<IOException>(() => update.Result(), "Preview should not accept source changed on disk");
+            Expect<IOException>(() => update.Result(out follow), "Preview should not accept source changed on disk");
             string local = file + ".conflict.csv";
             File.WriteAllText(local, Header + First, Gbk);
             var sequence = OpenLog(local);
@@ -75,7 +77,7 @@ namespace Kcs
             // Make an independent level edit in the export, so the import has an effect even with local priority.
             File.WriteAllText(source, Header + First.Replace("-1,0,", "-1,2,").Replace("63,49", "71,49"), Gbk);
             var conflict = new RosterUpdate(Roster.Load(local), EventPlan.Load(local, 1), Roster.Load(source));
-            sequence.Record(EditKind.Import, "冲突保留当前", "", conflict.Result(), conflict.FollowLocal());
+            sequence.Record(EditKind.Import, "冲突保留当前", "", conflict.Result(out follow), follow);
             sequence = OpenLog(local);
             Check(Roster.Load(local).Ships.Single().Sea == 1 && sequence.Steps.Count == 2, "Local conflict priority");
             sequence.Delete(sequence.Steps[0]);
@@ -133,17 +135,24 @@ namespace Kcs
             Check(!log.Move(false) && !log.Move(true), "Move on empty history");
             log.CreateArchive("开始 <&> ⭐");
             Check(!log.Record(EditKind.Marks, "noop", "", log.Current), "No-op must not create history");
-            var csv = Roster.Load(file).Render(s => 1);
+            var initial = log.LiveRoster;
+            var csv = initial.Render(s => 1);
             log.Record(EditKind.Assign, "A", "", new FleetSnapshot(csv, null));
+            var assigned = log.LiveRoster;
+            Check(assigned != initial && assigned.Ships.Single().Sea == 1, "Changed CSV must replace the live roster");
             var plan = EventPlan.Default(1).WithMarks(new[] { 42 }, true, null, null);
             log.Record(EditKind.Marks, "B", "", new FleetSnapshot(csv, plan.Serialize()));
             var after = plan.WithMarks(new[] { 42 }, null, true, "保留备注");
             log.Record(EditKind.Marks, "C", "", new FleetSnapshot(csv, after.Serialize()));
             log.Record(EditKind.Settings, "D", "", new FleetSnapshot(csv, after.WithSettings("春季", Labels).Serialize()));
+            Check(log.LiveRoster == assigned && log.LivePlan.Name == "春季" && log.LivePlan.MarkFor(42).Reserved,
+                "Metadata edits must reuse the validated roster and publish the new plan");
             string source = file + ".new.csv";
             File.WriteAllText(source, Header + First.Replace("63,49", "80,49"), Gbk);
             var update = new RosterUpdate(Roster.Load(file), EventPlan.Load(file, 1), Roster.Load(source));
-            log.Record(EditKind.Import, "E", "", update.Result(), update.FollowLocal());
+            Dictionary<int, int> follow;
+            log.Record(EditKind.Import, "E", "", update.Result(out follow), follow);
+            Check(log.LiveRoster != assigned && log.LiveRoster.Ships.Single().Level == 80, "Stale roster after POI import");
             var full = log.Current;
             log.CreateArchive("部署完毕");
             log = OpenLog(file);
@@ -190,6 +199,8 @@ namespace Kcs
             var change = new FleetSnapshot(Roster.Load(file).Render(s => 2), EventPlan.Default(2).Serialize());
             using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
                 Expect<IOException>(() => log.Record(EditKind.Restore, "locked", "", change), "Locked roster should fail");
+            Check(log.LiveRoster.Ships.Single().Sea == 0 && log.LivePlan.Labels.Count == 1,
+                "Failed commit published the draft roster or settings");
             Check(log.Current.SameAs(original) && !File.Exists(file + ".kcs.xml") &&
                 File.ReadAllBytes(path).SequenceEqual(bytes) && !File.Exists(file + ".bak"),
                 "Failed commit changed XML, cursor, log or backup");

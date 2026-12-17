@@ -244,6 +244,11 @@ internal static partial class TestUi
             var app = new Kcs.App();
             app.InitializeComponent();
             var window = new Kcs.MainWindow();
+            if (args.Length == 1 && args[0] == "--benchmark")
+            {
+                Benchmark(window, original);
+                return 0;
+            }
             if (args.Length > 0 && !string.IsNullOrEmpty(args[0]))
             {
                 string path = Path.GetFullPath(args[0]);
