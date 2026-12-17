@@ -41,6 +41,7 @@ namespace Kcs
         internal readonly Roster Incoming;
         internal readonly List<UpdateRow> Rows = new List<UpdateRow>();
         internal int Matched { get; private set; }
+        internal int Inherited { get; private set; }
         internal int Added { get { return Rows.Count(r => r.New); } }
         internal int Changed { get { return Rows.Count(r => r.Changed); } }
         internal int Missing { get { return Rows.Count(r => r.Missing); } }
@@ -55,8 +56,7 @@ namespace Kcs
             this.current = current;
             this.plan = plan;
             Incoming = incoming;
-            if (new[] { current.FilePath, current.FilePath + ".bak", current.FilePath + ".kcs.xml",
-                current.FilePath + ".kcs.history" }.Contains(incoming.FilePath, StringComparer.OrdinalIgnoreCase))
+            if (current.IsProtectedPath(incoming.FilePath))
                 throw new IOException("请将 POI 名单另存为新的 CSV，再选择该文件。不要覆盖当前名单或备份。");
 
             var local = current.Ships.ToDictionary(s => s.Id);
@@ -68,6 +68,7 @@ namespace Kcs
                 Ship old;
                 local.TryGetValue(ship.Id, out old);
                 if (old != null) Matched++;
+                if (old != null && old.Sea > 0 && ship.Sea == 0) Inherited++;
                 int sea = PreviousTag(old, plan, ship.Id);
                 bool conflict = sea > 0 && ship.Sea > 0 && sea != ship.Sea;
                 var changes = new List<string>();
@@ -120,16 +121,12 @@ namespace Kcs
 
         // Keep the original POI tag as a fallback. Deleting an earlier local
         // assignment can turn a conflict into an unambiguous POI assignment.
-        internal Dictionary<int, int> FollowLocal()
-        {
-            var keep = new HashSet<int>(Rows.Where(r => r.Conflict && r.Choice == 0).Select(r => r.Id));
-            return Incoming.Ships.Where(s => s.Sea == 0 || keep.Contains(s.Id)).ToDictionary(s => s.Id, s => s.Sea);
-        }
-
-        internal FleetSnapshot Result()
+        internal FleetSnapshot Result(out Dictionary<int, int> follow)
         {
             Incoming.VerifyCurrent();
-            return Merge(current, plan, Incoming, FollowLocal());
+            var keep = new HashSet<int>(Rows.Where(r => r.Conflict && r.Choice == 0).Select(r => r.Id));
+            follow = Incoming.Ships.Where(s => s.Sea == 0 || keep.Contains(s.Id)).ToDictionary(s => s.Id, s => s.Sea);
+            return Merge(current, plan, Incoming, follow);
         }
 
         // Reused when an earlier operation is deleted. Only tags inherited from
@@ -137,7 +134,7 @@ namespace Kcs
         internal static FleetSnapshot Merge(Roster current, EventPlan plan, Roster incoming, Dictionary<int, int> follow)
         {
             var local = current.Ships.ToDictionary(s => s.Id);
-            var next = plan.WithSettings(plan.Name, plan.Labels);
+            var next = plan.Copy();
             foreach (var old in current.Ships)
                 if (old.Sea > 0) next.Absent[old.Id] = old.Sea;
                 else next.Absent.Remove(old.Id);

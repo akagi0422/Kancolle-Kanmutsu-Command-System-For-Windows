@@ -39,8 +39,7 @@ namespace Kcs
             AswFilter.DataContext = capabilities.Asw;
             LuckFilter.DataContext = capabilities.Luck;
             LandingFilter.SelectedIndex = TransportFilter.SelectedIndex = AirFilter.SelectedIndex = MarkFilter.SelectedIndex = 0;
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea();
             string directory = AppDomain.CurrentDomain.BaseDirectory;
             database = new AbilityStore(Path.Combine(directory, "KCS.Abilities.xml"));
             ReadAbilities();
@@ -98,7 +97,7 @@ namespace Kcs
         {
             Roster next;
             try { next = Roster.Load(path); }
-            catch (Exception ex) { Error("无法打开舰娘名单", ex); return; }
+            catch (Exception ex) { this.Warn("无法打开舰娘名单", ex.Message); return; }
 
             int max = next.Ships.Max(s => s.Sea);
             roster = next;
@@ -111,7 +110,7 @@ namespace Kcs
             }
             catch (Exception ex)
             {
-                Error("无法读取活动配置或历史，当前名单只读", ex);
+                this.Warn("无法读取活动配置或历史，当前名单只读", ex.Message);
             }
             BindRoster();
             if (history == null) Status.Text = "只读，请检查配置与历史";
@@ -141,6 +140,7 @@ namespace Kcs
             SpeedFilter.ItemsSource = new[] { "全部速力" }.Concat(speeds.Select(s => FleetRow.SpeedText(s) + "  " + s)).ToArray();
             LuckFilter.IsEnabled = roster.Ships.Any(s => s.Luck.HasValue);
             ResetFilters();
+            UpdateSortHeaders();
             Rebuild(0);
         }
 
@@ -159,8 +159,10 @@ namespace Kcs
             };
             var areas = plan.Labels.Select((name, i) =>
                 new Area(i + 1, name, counts[i + 1].Count(), color: plan.ColorFor(i + 1))).ToArray();
-            rows = roster.Ships.Select(s => new FleetRow(s, s.Sea == 0 ? unassigned : areas[s.Sea - 1],
-                plan.MarkFor(s.Id), database.Current)).ToList();
+            // Reuse computed equipment and combat values across note, label and mark edits.
+            var previous = rows;
+            rows = roster.Ships.Select((s, i) => new FleetRow(s, s.Sea == 0 ? unassigned : areas[s.Sea - 1],
+                plan.MarkFor(s.Id), database.Current, previous != null && i < previous.Count ? previous[i] : null)).ToList();
             capabilities.Describe(database.Current);
             AswThresholds.Text = database.Current.AswHint;
             AswFilter.IsEnabled = rows.Any(r => r.Skills.AswKnown);
@@ -208,9 +210,8 @@ namespace Kcs
             RefreshList();
         }
 
-        private void RefreshList(bool keepPosition = false)
+        private HashSet<string> SelectedTypes()
         {
-            CancelDrag();
             var selectedTypes = new HashSet<string>(TypeFilter.SelectedItems.Cast<ShipCategory>().Select(t => t.Name));
             var selected = types.Where(t => selectedTypes.Contains(t.Name)).ToList();
             MultiHint.Visibility = selected.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -219,74 +220,60 @@ namespace Kcs
                 "已选 " + selected.Count + " 种";
             TypeButton.ToolTip = selected.Count == 0 ? "可同时勾选多个舰种" : String.Join("、", selected.Select(t => t.Label));
             TypeSelection.Text = selected.Count == 0 ? "不限舰种" : "已选 " + selected.Count + " 种";
+            return selectedTypes;
+        }
+
+        private List<FleetRow> FilterRows()
+        {
+            var selectedTypes = SelectedTypes();
             int speed = SpeedFilter.SelectedIndex - 1;
+            var search = new PinyinQuery(Search.Text.Trim());
+            ClearSearch.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var selected = new[] {
+                LandingFilter.SelectedItem as FilterChoice, TransportFilter.SelectedItem as FilterChoice,
+                AirFilter.SelectedItem as FilterChoice, MarkFilter.SelectedItem as FilterChoice,
+                AswFilter.IsChecked == true ? capabilities.Asw : null,
+                LuckFilter.IsChecked == true ? capabilities.Luck : null
+            }.Where(c => c != null && !c.Unrestricted).ToArray();
+            ClearFiltersButton.IsEnabled = selectedTypes.Count > 0 || speed >= 0 || search.Text.Length > 0 || selected.Length > 0;
             int bonus;
             bool validBonus = int.TryParse(AswBonus.Text, out bonus) && bonus >= 0;
             capabilities.AswBonus = validBonus && AswFilter.IsChecked == true ? bonus : 0;
-            string query = Search.Text.Trim();
-            var search = new PinyinQuery(query);
-            Prompt.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ClearSearch.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            bool filtered = selectedTypes.Count > 0 || speed >= 0 || query.Length > 0 || LandingFilter.SelectedIndex > 0 ||
-                AswFilter.IsChecked == true || LuckFilter.IsChecked == true ||
-                TransportFilter.SelectedIndex > 0 || AirFilter.SelectedIndex > 0 || MarkFilter.SelectedIndex > 0;
-            ClearFiltersButton.IsEnabled = filtered;
-            Heading.Text = scope == All ? "舰队名单" : scope == Assigned ? "已分配" :
-                scope == 0 ? "未分配" : plan.Labels[scope - 1];
-            Heading.ToolTip = Heading.Text;
             var candidates = rows.Where(r =>
                 (scope == All || (scope == Assigned ? r.Ship.Sea > 0 : r.Ship.Sea == scope)) &&
-                (speed < 0 || r.Ship.Speed == speeds[speed]) && r.Matches(search)).ToList();
-            var visible = capabilities.Apply(candidates, types, selectedTypes,
-                LandingFilter.SelectedItem as FilterChoice,
-                TransportFilter.SelectedItem as FilterChoice,
-                AirFilter.SelectedItem as FilterChoice,
-                MarkFilter.SelectedItem as FilterChoice,
-                AswFilter.IsChecked == true ? capabilities.Asw : null,
-                LuckFilter.IsChecked == true ? capabilities.Luck : null);
-
-            Func<FleetRow, object> key;
-            switch (order)
-            {
-                case "Id": key = r => r.Ship.Id; break;
-                case "Name": key = r => r.Ship.Name; break;
-                case "Type": key = r => r.TypeRank; break;
-                case "Speed": key = r => r.Ship.Speed; break;
-                case "Sea": key = r => r.Ship.Sea; break;
-                case "Ability": key = r => r.Ability.Rank; break;
-                case "Asw": key = r => r.Ship.Asw; break;
-                case "Luck": key = r => r.Ship.Luck; break;
-                case "Transport": key = r => r.Skills.TransportRank; break;
-                case "Air": key = r => r.Skills.AirRank; break;
-                default: key = r => r.Ship.Level; break;
-            }
-
-            // Keep missing POI values at the end in either direction.
-            var knownFirst = visible.OrderBy(r => key(r) == null);
-            var ordered = descending ? knownFirst.ThenByDescending(key) : knownFirst.ThenBy(key);
-            if (order == "Name")
-                ordered = ordered.ThenByDescending(r => r.Ship.Level);
-            else if (order == "Type")
-                ordered = ordered.ThenBy(r => r.Ship.Type).ThenBy(r => r.Ship.Name).ThenByDescending(r => r.Ship.Level);
-            else if (order == "Ability" || order == "Transport" || order == "Air" || order == "Asw" || order == "Luck")
-                ordered = ordered.ThenBy(r => r.Ship.Name).ThenByDescending(r => r.Ship.Level);
-            var sorted = ordered.ToList();
+                (speed < 0 || r.Ship.Speed == speeds[speed]) && r.Matches(search));
+            var visible = capabilities.Apply(candidates, types, selectedTypes, selected);
             if (AswFilter.IsChecked == true)
             {
-                int ready = sorted.Count(r => r.Skills.OpeningAsw);
+                int ready = visible.Count(r => r.Skills.OpeningAsw);
                 AswSummary.Text = !validBonus && AswBonus.Text.Length > 0 ? "请填非负整数，当前按 0 点计算" :
                     capabilities.AswBonus == 0 ? "名单已含当前装备，只填换装净增值" :
-                    "当前达标 " + ready + " 艘  ·  预计新增 " + (sorted.Count - ready) + " 艘";
+                    "当前达标 " + ready + " 艘  ·  预计新增 " + (visible.Count - ready) + " 艘";
             }
+            return visible;
+        }
+
+        private void UpdateSortHeaders()
+        {
             foreach (var header in Columns.Children.OfType<Button>())
             {
-                var title = header.Content.ToString().Split(new[] { "  " }, StringSplitOptions.None)[0];
+                var title = header.Content.ToString().TrimEnd(' ', '↑', '↓');
                 bool current = header.Tag.ToString() == order;
                 bool secondary = order == "Name" && header.Tag.ToString() == "Level";
                 header.Content = title + (current ? (descending ? "  ↓" : "  ↑") : secondary ? "  ↓" : "");
                 header.ToolTip = secondary ? "同名舰娘按等级降序排列，点击改为优先按等级排序" : "点击排序";
                 header.SetResourceReference(Control.ForegroundProperty, current ? "Accent" : "Muted");
             }
+        }
+
+        private void RefreshList(bool keepPosition = false)
+        {
+            CancelDrag();
+            Heading.Text = scope == All ? "舰队名单" : scope == Assigned ? "已分配" :
+                scope == 0 ? "未分配" : plan.Labels[scope - 1];
+            Heading.ToolTip = Heading.Text;
+            var sorted = FleetRow.Order(FilterRows(), order, descending);
+            bool filtered = ClearFiltersButton.IsEnabled;
             // Filtering clears selection so there are never hidden assignment targets.
             var scroll = Fleet.Template.FindName("RosterScroll", Fleet) as ScrollViewer;
             double offset = keepPosition && scroll != null ? scroll.VerticalOffset : 0;
@@ -309,9 +296,10 @@ namespace Kcs
             descending = order == field ? !descending :
                 field == "Level" || field == "Asw" || field == "Luck" || field == "Transport" || field == "Air";
             order = field;
-            var selected = Fleet.SelectedItems.Cast<FleetRow>().ToList();
+            UpdateSortHeaders();
+            var selected = SelectionIds();
             RefreshList();
-            foreach (var row in selected) Fleet.SelectedItems.Add(row);
+            RestoreSelection(selected);
         }
 
         private void ResetFilters()
@@ -370,6 +358,19 @@ namespace Kcs
             else Scopes.SelectedIndex = 0;
         }
 
+        private HashSet<int> SelectionIds()
+        {
+            return new HashSet<int>(Fleet.SelectedItems.Cast<FleetRow>().Select(r => r.Ship.Id));
+        }
+
+        private void RestoreSelection(HashSet<int> ids)
+        {
+            // A mark or ability change may have removed rows from the filtered list.
+            if (ids.Count == 0) return;
+            foreach (FleetRow row in Fleet.Items)
+                if (ids.Contains(row.Ship.Id)) Fleet.SelectedItems.Add(row);
+        }
+
         private void SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!rebuilding && roster != null) UpdateSelection();
@@ -381,6 +382,7 @@ namespace Kcs
             SelectionCount.Text = n.ToString();
             EditMarksButton.IsEnabled = history != null && n > 0;
             ClearSelection.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+            SelectionHint.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
             AllVisible.IsChecked = n == 0 ? false : n == Fleet.Items.Count ? true : (bool?)null;
             var selected = Fleet.SelectedItems.Cast<FleetRow>();
             ReleaseButton.IsEnabled = history != null && selected.Any(r => r.Ship.Sea > 0);
@@ -411,10 +413,10 @@ namespace Kcs
 
         private void EditEvent(object sender, RoutedEventArgs e)
         {
-            var dialog = new EventWindow(plan, roster.Ships.Max(s => s.Sea)) { Owner = this };
-            if (dialog.ShowDialog() != true) return;
+            var dialog = new EventWindow(plan, roster.Ships.Max(s => s.Sea));
+            if (dialog.ShowFor(this) != true) return;
             try { SaveSettings(dialog.Result); }
-            catch (Exception ex) { Error("未能保存活动设置", ex); return; }
+            catch (Exception ex) { this.Warn("未能保存活动设置", ex.Message); return; }
             Status.Text = "活动设置已保存";
         }
 
@@ -433,7 +435,7 @@ namespace Kcs
                 ExportWorkbook(dialog.FileName);
                 Status.Text = "已导出 Excel 锁船表（4 张工作表）";
             }
-            catch (Exception ex) { Error("Excel 锁船表导出失败", ex); }
+            catch (Exception ex) { this.Warn("Excel 锁船表导出失败", ex.Message); }
         }
 
         private void ExportWorkbook(string path)
@@ -447,48 +449,37 @@ namespace Kcs
 
         private void Assign(object sender, RoutedEventArgs e)
         {
-            AssignSelected(Confirm);
+            AssignSelected(this.Confirm);
         }
 
         private void AssignSelected(Func<string, string, bool> confirm)
         {
-            AssignRows(Fleet.SelectedItems.Cast<FleetRow>(), Destination.SelectedIndex, confirm);
-        }
-
-        private void AssignRows(IEnumerable<FleetRow> targets, int id, Func<string, string, bool> confirm)
-        {
-            if (history == null || id < 1 || id > plan.Labels.Count) return;
-            var ships = targets.Where(r => Fleet.Items.Contains(r)).Select(r => r.Ship).Where(s => s.Sea != id).ToList();
-            if (ships.Count == 0) return;
-            string warning = AssignmentWarning(ships, id);
-            if (warning != null && !confirm("确认分配贴条", warning)) return;
-            SaveAssignment(ships, id);
+            if (Destination.SelectedIndex > 0)
+                AssignRows(Fleet.SelectedItems.Cast<FleetRow>(), Destination.SelectedIndex, confirm);
         }
 
         private void Release(object sender, RoutedEventArgs e)
         {
-            ReleaseRows(Fleet.SelectedItems.Cast<FleetRow>(), Confirm);
+            AssignRows(Fleet.SelectedItems.Cast<FleetRow>(), 0, this.Confirm);
         }
 
-        private void ReleaseRows(IEnumerable<FleetRow> targets, Func<string, string, bool> confirm)
+        private void AssignRows(IEnumerable<FleetRow> targets, int id, Func<string, string, bool> confirm)
         {
-            var ships = targets.Where(r => Fleet.Items.Contains(r)).Select(r => r.Ship).Where(s => s.Sea > 0).ToList();
-            if (ships.Count > 0 && confirm("取消派遣", "将选中的 " + ships.Count + " 艘已分配舰娘恢复为未分配状态？"))
-                SaveAssignment(ships, 0);
+            if (history == null || id < 0 || id > plan.Labels.Count) return;
+            var ships = targets.Where(r => Fleet.Items.Contains(r)).Select(r => r.Ship).Where(s => s.Sea != id).ToList();
+            if (ships.Count == 0) return;
+            string warning = id == 0 ? "将选中的 " + ships.Count + " 艘已分配舰娘恢复为未分配状态？" : AssignmentWarning(ships, id);
+            if (warning == null || confirm(id == 0 ? "取消派遣" : "确认分配贴条", warning))
+                CommitAssignment(ships, id, false);
         }
 
         private void Reset(object sender, RoutedEventArgs e)
         {
             var ships = roster.Ships.Where(s => s.Sea > 0).ToList();
             string missing = plan.Absent.Count > 0 ? "\n同时清除 " + plan.Absent.Count + " 艘消失舰娘的预分配。" : "";
-            if (Confirm("重置全部分配", "清除全部 " + ships.Count + " 艘已分配舰娘的贴条？" + missing + "\n\n" +
+            if (this.Confirm("重置全部分配", "清除全部 " + ships.Count + " 艘已分配舰娘的贴条？" + missing + "\n\n" +
                 "这会同时清除当前列表之外的分配并写回名单。活动设置、舰娘标记和备注将保留。"))
                 CommitAssignment(ships, 0, true);
-        }
-
-        private void SaveAssignment(List<Ship> ships, int sea)
-        {
-            CommitAssignment(ships, sea, false);
         }
 
         private void CommitAssignment(List<Ship> ships, int sea, bool reset)
@@ -497,29 +488,15 @@ namespace Kcs
             try
             {
                 var ids = new HashSet<int>(ships.Select(s => s.Id));
-                byte[] csv = roster.Render(s => ids.Contains(s.Id) ? sea : s.Sea);
-                var next = plan.WithSettings(plan.Name, plan.Labels);
-                if (reset) next.Absent.Clear();
+                var state = FleetSnapshot.Assign(roster, plan, reset, s => ids.Contains(s.Id) ? sea : s.Sea);
                 string title = reset ? "重置全部分配" : sea == 0 ? "取消派遣" : "分配至「" + plan.Labels[sea - 1] + "」";
-                int highest = roster.Ships.Max(s => ids.Contains(s.Id) ? sea : s.Sea);
-                var state = new FleetSnapshot(csv, next.ForRoster(plan, highest));
                 if (history.Record(reset ? EditKind.Reset : EditKind.Assign, title, ShipSummary(ids), state))
                     ApplyHistory(false);
             }
-            catch (Exception ex) { Error("未能保存，分配保持不变", ex); return; }
+            catch (Exception ex) { this.Warn("未能保存，分配保持不变", ex.Message); return; }
             Status.Text = "已保存 " + ships.Count + " 艘舰娘的变更";
         }
 
-        private bool Confirm(string title, string prompt)
-        {
-            return MessageBox.Show(this, prompt, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                MessageBoxResult.No) == MessageBoxResult.Yes;
-        }
-
-        private void Error(string title, Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
 
         private void Shortcuts(object sender, KeyEventArgs e)
         {

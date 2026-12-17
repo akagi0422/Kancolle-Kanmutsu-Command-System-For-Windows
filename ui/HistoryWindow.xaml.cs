@@ -26,9 +26,8 @@ namespace Kcs
             InitializeComponent();
             this.history = history;
             this.refresh = refresh;
-            this.confirm = confirm ?? ((title, text) => Ask(this, title, text));
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.confirm = confirm ?? this.Confirm;
+            this.FitWorkArea();
             SourceFile.Text = Path.GetFileName(history.Path) + "  ·  按操作时间倒序排列";
             SourceFile.ToolTip = history.Path + HistoryStore.Suffix;
             CreateButton.IsEnabled = false;
@@ -54,12 +53,6 @@ namespace Kcs
             Feedback.Text = message;
         }
 
-        private static bool Ask(Window owner, string title, string text)
-        {
-            return MessageBox.Show(owner, text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                MessageBoxResult.No) == MessageBoxResult.Yes;
-        }
-
         internal static bool ReplacesRoster(HistoryEntry entry)
         {
             return entry.Kind == EditKind.Import || entry.Kind == EditKind.Restore || entry.Kind == EditKind.External;
@@ -69,7 +62,7 @@ namespace Kcs
         {
             var entry = redo ? history.Next : history.Previous;
             if (entry == null) return false;
-            if (entry.Kind == EditKind.External && !Ask(owner, redo ? "重做外部更改" : "撤销外部更改",
+            if (entry.Kind == EditKind.External && !owner.Confirm(redo ? "重做外部更改" : "撤销外部更改",
                 "该操作会替换完整名单和活动配置，包含在其他程序中修改的内容。确定继续？")) return false;
             return history.Move(redo);
         }
@@ -77,7 +70,7 @@ namespace Kcs
         private void Run(Action action)
         {
             try { action(); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "无法更改历史记录", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { this.Warn("无法更改历史记录", ex.Message); }
         }
 
         private void Move(bool redo)
@@ -97,8 +90,6 @@ namespace Kcs
 
         private void NameChanged(object sender, TextChangedEventArgs e)
         {
-            if (Placeholder == null) return;
-            Placeholder.Visibility = ArchiveName.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             CreateButton.IsEnabled = !String.IsNullOrWhiteSpace(ArchiveName.Text);
         }
 

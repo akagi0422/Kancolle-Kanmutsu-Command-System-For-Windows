@@ -24,8 +24,7 @@ namespace Kcs
             this.store = store;
             this.changed = changed;
             ships = roster.ToLookup(FormRule.KeyOf);
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea();
             Refresh(pendingOnly ? 3 : 0);
             Notice.Text = "相同舰种和改装名共享适性。灰色未知项可在编辑时逐项确认。";
         }
@@ -86,7 +85,7 @@ namespace Kcs
                 if (store.Save(next, "修改全局阈值")) OnSaved("全局阈值已更新");
                 else SetFields(store.Current);
             }
-            catch (Exception ex) { Error(ex); }
+            catch (Exception ex) { this.Warn("适性管理", ex.Message); }
         }
 
         private void Filter(object sender, RoutedEventArgs e)
@@ -152,8 +151,7 @@ namespace Kcs
             if (!LeaveThresholds()) return;
             if (row != null) Forms.SelectedItem = row;
             var editor = CreateEditor(row == null ? null : row.Form);
-            editor.Owner = this;
-            editor.ShowDialog();
+            editor.ShowFor(this);
             if (editor.SavedKey != null && row == null)
             {
                 Scope.SelectedIndex = 2;
@@ -226,16 +224,13 @@ namespace Kcs
                 {
                     Notice.Text = "检查失败，适性库保持不变。";
                     string help = file == null ? "无法完成在线检查。可稍后重试或导入本地 Start2.json。" : "无法导入 Start2 文件。";
-                    MessageBox.Show(this, help + "\n\n" + e.Error.Message, "游戏资料未更新",
-                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    this.Warn("游戏资料未更新", help + "\n\n" + e.Error.Message);
                     return;
                 }
                 var update = (GameUpdate)e.Result;
                 Notice.Text = DateTime.Now.ToString("HH:mm") + (file == null ? "  已检查 KCWiki" : "  已读取本地 Start2") +
                     (update.Changes.Count == 0 ? "，游戏资料没有变化。" : "，尚未应用变更。");
-                var review = ReviewGame(update, file);
-                review.Owner = this;
-                review.ShowDialog();
+                ReviewGame(update, file).ShowFor(this);
             };
             worker.RunWorkerAsync();
         }
@@ -243,9 +238,7 @@ namespace Kcs
         private void ReviewVersions(object sender, RoutedEventArgs e)
         {
             if (!LeaveThresholds()) return;
-            var review = CreateReview(null);
-            review.Owner = this;
-            review.ShowDialog();
+            CreateReview(null).ShowFor(this);
         }
 
         private void ImportFile(object sender, RoutedEventArgs e)
@@ -255,11 +248,9 @@ namespace Kcs
             if (dialog.ShowDialog(this) != true) return;
             try
             {
-                var review = CreateReview(dialog.FileName);
-                review.Owner = this;
-                review.ShowDialog();
+                CreateReview(dialog.FileName).ShowFor(this);
             }
-            catch (Exception ex) { Error(ex); }
+            catch (Exception ex) { this.Warn("适性管理", ex.Message); }
         }
 
         private void ExportFile(object sender, RoutedEventArgs e)
@@ -274,12 +265,7 @@ namespace Kcs
                 store.Export(dialog.FileName, dialog.FilterIndex == 2);
                 Notice.Text = "已导出 " + Path.GetFileName(dialog.FileName) + "，不含名单、备注和版本记录。";
             }
-            catch (Exception ex) { Error(ex); }
-        }
-
-        private void Error(Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "适性管理", MessageBoxButton.OK, MessageBoxImage.Warning);
+            catch (Exception ex) { this.Warn("适性管理", ex.Message); }
         }
     }
 }

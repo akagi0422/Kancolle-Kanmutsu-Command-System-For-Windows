@@ -31,10 +31,12 @@ namespace Kcs
                     Ranks[PinyinQuery.Fold(label)] = i;
         }
 
-        internal static int Rank(string name)
+        internal static int Rank(string name) { return RankKey(PinyinQuery.Fold(name)); }
+
+        internal static int RankKey(string key)
         {
             int rank;
-            return Ranks.TryGetValue(PinyinQuery.Fold(name), out rank) ? rank : Classes.Length;
+            return Ranks.TryGetValue(key, out rank) ? rank : Classes.Length;
         }
 
         internal static string CodeFor(int rank) { return rank == Classes.Length ? "—" : Classes[rank][2]; }

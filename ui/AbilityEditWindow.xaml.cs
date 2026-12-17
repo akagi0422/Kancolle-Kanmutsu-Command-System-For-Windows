@@ -37,7 +37,7 @@ namespace Kcs
             InitializeComponent();
             this.store = store;
             this.changed = changed;
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea(heightOnly: true);
             original = form == null ? null : store.Current.Baseline(form);
             if (form == null)
             {

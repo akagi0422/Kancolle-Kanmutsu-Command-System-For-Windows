@@ -1,17 +1,13 @@
 <Window x:Class="Kcs.AbilityWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="舰娘适性管理" Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner"
+        Title="舰娘适性管理" Style="{StaticResource ListWindow}" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" Width="1016" Height="728" MinWidth="886" MinHeight="490"
         FocusManager.FocusedElement="{Binding ElementName=Query}">
   <Window.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="FleetStyles.xaml"/></ResourceDictionary.MergedDictionaries>
-      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
-      <Style TargetType="TextBlock" x:Key="Label">
+      <Style TargetType="TextBlock" x:Key="Label" BasedOn="{StaticResource Caption}">
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
       </Style>
       <Style TargetType="TextBlock" x:Key="Value" BasedOn="{StaticResource Label}">
         <Setter Property="TextAlignment" Value="Center"/>

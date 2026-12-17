@@ -13,7 +13,7 @@ namespace Kcs
         {
             InitializeComponent();
             this.apply = apply;
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea(heightOnly: true);
             bool batch = rows.Count > 1;
             FavoriteBox.IsThreeState = ReserveBox.IsThreeState = batch;
             FavoriteBox.IsChecked = CommonValue(rows.Select(r => r.Mark.Favorite));

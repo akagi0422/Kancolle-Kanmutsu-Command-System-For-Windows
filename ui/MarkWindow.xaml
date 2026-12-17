@@ -74,19 +74,8 @@
                VerticalContentAlignment="Stretch" TextWrapping="Wrap" AcceptsReturn="True"
                VerticalScrollBarVisibility="Auto" AutomationProperties.Name="自定义备注"
                IsEnabled="{Binding ElementName=ReplaceNote, Path=IsChecked}"/>
-      <TextBlock x:Name="NoteHint" Margin="13,10" Foreground="{DynamicResource FaintText}" TextWrapping="Wrap" FontSize="13"
-                 IsHitTestVisible="False" Text="例如，留给 E5 后段，和二号机分开使用">
-        <TextBlock.Style>
-          <Style TargetType="TextBlock">
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding Text, ElementName=NoteBox}" Value="">
-                <Setter Property="Visibility" Value="Visible"/>
-              </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </TextBlock.Style>
-      </TextBlock>
+      <TextBlock x:Name="NoteHint" Style="{StaticResource InputHint}" DataContext="{Binding ElementName=NoteBox}"
+                 Margin="13,10" TextWrapping="Wrap" FontSize="13" Text="例如，留给 E5 后段，和二号机分开使用"/>
     </Grid>
     <Border Grid.Row="2" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}"
             BorderThickness="0,1,0,0" Padding="24,14">

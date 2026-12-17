@@ -23,18 +23,15 @@ namespace Kcs
             PendingText.ToolTip = String.Join("、", pending.Take(20)) + (pending.Count > 20 ? " 等" : "");
             AfterUpdate.ItemsSource = new[] { "稍后处理", "更新后立即维护" };
             AfterUpdate.SelectedIndex = 0;
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea();
             var source = update.Incoming;
             Files.Text = "导入  " + Path.GetFileName(source.FilePath) + "   →   更新  " + Path.GetFileName(current.FilePath);
             Files.ToolTip = source.FilePath + "\n→ " + current.FilePath;
             Totals.Text = "当前 " + current.Ships.Count + " 艘   →   更新后 " + source.Ships.Count + " 艘";
-            var planned = current.Ships.Where(s => s.Sea != 0).ToDictionary(s => s.Id, s => s.Sea);
-            int inherited = source.Ships.Count(s => s.Sea == 0 && planned.ContainsKey(s.Id));
             string encoding = current.EncodingLabel == source.EncodingLabel ? "编码保持 " + source.EncodingLabel :
                 "编码 " + current.EncodingLabel + " → " + source.EncodingLabel;
             Guide.Text = (update.Matched == 0 ? "没有相同的舰 ID。请核对是否导出了同一个账号的完整名单。" :
-                "匹配 " + update.Matched + " 艘  ·  自动沿用 " + inherited + " 艘预分配") + "  ·  " + encoding;
+                "匹配 " + update.Matched + " 艘  ·  自动沿用 " + update.Inherited + " 艘预分配") + "  ·  " + encoding;
             AllChanges.Content = "全部变更  " + update.Rows.Count;
             Conflicts.Content = "贴条冲突  " + update.Conflicts;
             Changed.Content = "更新  " + update.Changed;
@@ -77,7 +74,7 @@ namespace Kcs
             try { commit(); Maintain = AfterUpdate.SelectedIndex == 1; Close(); }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "未能更新名单", MessageBoxButton.OK, MessageBoxImage.Warning);
+                this.Warn("未能更新名单", ex.Message);
             }
         }
 

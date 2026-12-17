@@ -384,33 +384,4 @@
     <Setter Property="Padding" Value="3,0"/>
     <Setter Property="ToolTip" Value="点击排序"/>
   </Style>
-  <Style x:Key="Scroll" TargetType="ScrollBar">
-    <Setter Property="Width" Value="12"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ScrollBar">
-          <Grid Background="Transparent">
-            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
-              <Track.DecreaseRepeatButton>
-                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/>
-              </Track.DecreaseRepeatButton>
-              <Track.Thumb>
-                <Thumb>
-                  <Thumb.Template>
-                    <ControlTemplate TargetType="Thumb">
-                      <Border Background="#8C92A8C4" CornerRadius="4" Margin="3,2"/>
-                    </ControlTemplate>
-                  </Thumb.Template>
-                </Thumb>
-              </Track.Thumb>
-              <Track.IncreaseRepeatButton>
-                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/>
-              </Track.IncreaseRepeatButton>
-            </Track>
-          </Grid>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
 </ResourceDictionary>

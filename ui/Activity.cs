@@ -30,7 +30,8 @@ namespace Kcs
 
         private void ApplyHistory(bool full)
         {
-            history.Current.Read(history.Path, out roster, out plan);
+            roster = history.LiveRoster;
+            plan = history.LivePlan;
             if (full) BindRoster();
             else Rebuild(Destination.SelectedIndex, true);
         }
@@ -47,7 +48,7 @@ namespace Kcs
                     Status.Text = (redo ? "已重做 " : "已撤销 ") + entry.Name;
                 }
             }
-            catch (Exception ex) { Error(redo ? "无法重做" : "无法撤销", ex); }
+            catch (Exception ex) { this.Warn(redo ? "无法重做" : "无法撤销", ex.Message); }
         }
 
         private HistoryWindow CreateHistoryWindow(Func<string, string, bool> confirm)
@@ -60,9 +61,7 @@ namespace Kcs
 
         private void ShowHistory(object sender, RoutedEventArgs e)
         {
-            var page = CreateHistoryWindow(null);
-            page.Owner = this;
-            page.ShowDialog();
+            CreateHistoryWindow(null).ShowFor(this);
         }
 
         private UpdateWindow CreateUpdateWindow(string path)
@@ -72,10 +71,11 @@ namespace Kcs
                 .Where(s => database.Current.Effective(new FormRule(s.Name, s.Type)).Incomplete)
                 .Select(s => s.Name + "（" + s.Type + "）").ToList();
             return new UpdateWindow(update, roster, pending, () => {
-                var result = update.Result();
+                Dictionary<int, int> follow;
+                var result = update.Result(out follow);
                 int usePoi = update.Rows.Count(r => r.Conflict && r.Choice == 1);
                 string detail = update.Summary + (update.Conflicts == 0 ? "" : "，其中采用 POI " + usePoi + " 艘");
-                if (history.Record(EditKind.Import, "POI 增量更新", detail, result, update.FollowLocal()))
+                if (history.Record(EditKind.Import, "POI 增量更新", detail, result, follow))
                 {
                     ApplyHistory(true);
                     Status.Text = "更新完成  ·  新增 " + update.Added + " 艘，消失 " + update.Missing + " 艘";
@@ -92,11 +92,10 @@ namespace Kcs
             try
             {
                 var preview = CreateUpdateWindow(dialog.FileName);
-                preview.Owner = this;
-                preview.ShowDialog();
+                preview.ShowFor(this);
                 if (preview.Maintain) OpenAbilities(true);
             }
-            catch (Exception ex) { Error("无法预览 POI 更新", ex); }
+            catch (Exception ex) { this.Warn("无法预览 POI 更新", ex.Message); }
         }
     }
 }

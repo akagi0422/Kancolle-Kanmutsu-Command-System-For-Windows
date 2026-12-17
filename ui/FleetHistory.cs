@@ -13,6 +13,20 @@ namespace Kcs
         internal FleetSnapshot(byte[] csv, byte[] xml) { Csv = csv; Xml = xml; }
         internal FleetSnapshot(Roster roster, EventPlan plan) : this(roster.Data, plan.Data) { }
 
+        // Live edits and selective history replay must derive the same CSV and labels.
+        internal static FleetSnapshot Assign(Roster roster, EventPlan plan, bool reset, Func<Ship, int> destination)
+        {
+            int highest = 0;
+            var csv = roster.Render(ship => {
+                int tag = reset ? 0 : destination(ship);
+                highest = Math.Max(highest, tag);
+                return tag;
+            });
+            var next = reset ? plan.Copy() : plan;
+            if (reset) next.Absent.Clear();
+            return new FleetSnapshot(csv, next.ForRoster(plan, highest));
+        }
+
         internal static bool Same(byte[] a, byte[] b)
         {
             return ReferenceEquals(a, b) || (a != null && b != null && a.Length == b.Length && a.SequenceEqual(b));
@@ -20,9 +34,9 @@ namespace Kcs
 
         internal bool SameAs(FleetSnapshot other) { return Same(Csv, other.Csv) && Same(Xml, other.Xml); }
 
-        internal void Read(string path, out Roster roster, out EventPlan plan)
+        internal void Read(string path, out Roster roster, out EventPlan plan, Roster reuse = null)
         {
-            roster = Roster.FromBytes(path, Csv);
+            roster = reuse != null && Same(reuse.Data, Csv) ? reuse : Roster.FromBytes(path, Csv);
             plan = EventPlan.FromBytes(Xml, roster.Ships.Max(s => s.Sea));
         }
     }
@@ -58,8 +72,8 @@ namespace Kcs
             Roster oldRoster, edited, current;
             EventPlan oldPlan, after, plan;
             before.Read(path, out oldRoster, out oldPlan);
-            State.Read(path, out edited, out after);
-            prior.Read(path, out current, out plan);
+            State.Read(path, out edited, out after, oldRoster);
+            prior.Read(path, out current, out plan, oldRoster);
             FleetSnapshot next;
             switch (Kind)
             {
@@ -70,24 +84,19 @@ namespace Kcs
                 case EditKind.Reset:
                     var oldTags = oldRoster.Ships.ToDictionary(s => s.Id, s => s.Sea);
                     var targets = edited.Ships.Where(s => oldTags[s.Id] != s.Sea).ToDictionary(s => s.Id, s => s.Sea);
-                    int highest = 0;
-                    var csv = current.Render(s => {
-                        int tag = Kind == EditKind.Reset ? 0 : targets.ContainsKey(s.Id) ? targets[s.Id] : s.Sea;
-                        highest = Math.Max(highest, tag);
-                        return tag;
+                    next = FleetSnapshot.Assign(current, plan, Kind == EditKind.Reset, s => {
+                        int tag;
+                        return targets.TryGetValue(s.Id, out tag) ? tag : s.Sea;
                     });
-                    var tags = plan.WithSettings(plan.Name, plan.Labels);
-                    if (Kind == EditKind.Reset) tags.Absent.Clear();
-                    next = new FleetSnapshot(csv, tags.ForRoster(plan, highest));
                     break;
                 case EditKind.Marks:
-                    var marks = plan;
+                    var marks = plan.Copy();
                     foreach (int id in oldPlan.MarkIds.Union(after.MarkIds))
                     {
                         var a = oldPlan.MarkFor(id);
                         var b = after.MarkFor(id);
                         if (a.Favorite == b.Favorite && a.Reserved == b.Reserved && a.Note == b.Note) continue;
-                        marks = marks.WithMarks(new[] { id }, a.Favorite == b.Favorite ? (bool?)null : b.Favorite,
+                        marks.SetMark(id, a.Favorite == b.Favorite ? (bool?)null : b.Favorite,
                             a.Reserved == b.Reserved ? (bool?)null : b.Reserved, a.Note == b.Note ? null : b.Note);
                     }
                     next = new FleetSnapshot(prior.Csv, marks.SerializeUnlessUnchanged(plan));
@@ -128,6 +137,9 @@ namespace Kcs
         internal FleetSnapshot Baseline;
         internal int Cursor;
         private byte[] saved;
+        // Keep only the live parsed state. Historical snapshots retain just their bytes.
+        internal Roster LiveRoster { get; private set; }
+        internal EventPlan LivePlan { get; private set; }
         internal FleetSnapshot Current { get { return At(Cursor); } }
         internal HistoryEntry Previous { get { return Cursor == 0 ? null : Steps[Cursor - 1]; } }
         internal HistoryEntry Next { get { return Cursor == Steps.Count ? null : Steps[Cursor]; } }
@@ -153,7 +165,7 @@ namespace Kcs
         internal static FleetHistory Open(Roster roster, EventPlan plan)
         {
             var actual = new FleetSnapshot(roster, plan);
-            var log = new FleetHistory(roster.FilePath, actual);
+            var log = new FleetHistory(roster.FilePath, actual) { LiveRoster = roster, LivePlan = plan };
             log.saved = HistoryStore.Load(log);
             if (!log.Current.SameAs(actual))
             {
@@ -173,14 +185,14 @@ namespace Kcs
 
         private void Publish(FleetHistory draft)
         {
-            if (!draft.Current.SameAs(Current))
-            {
-                Roster check;
-                EventPlan settings;
-                draft.Current.Read(Path, out check, out settings);
-            }
-            byte[] bytes = HistoryStore.Commit(draft, Current, saved);
-            saved = bytes;
+            var roster = LiveRoster;
+            var plan = LivePlan;
+            if (draft.Current != Current)
+                draft.Current.Read(Path, out roster, out plan, LiveRoster);
+            // Publish the validated objects only after the entire transaction succeeds.
+            saved = HistoryStore.Commit(draft, Current, saved);
+            LiveRoster = roster;
+            LivePlan = plan;
             Cursor = draft.Cursor;
             Steps.Clear();
             Steps.AddRange(draft.Steps);
@@ -210,12 +222,9 @@ namespace Kcs
         {
             if (String.IsNullOrWhiteSpace(name)) throw new ArgumentException("请填写存档名称。");
             var draft = new FleetHistory(this);
-            Roster roster;
-            EventPlan plan;
-            Current.Read(Path, out roster, out plan);
             draft.Archives.Add(new HistoryEntry(EditKind.Archive, name.Trim(),
-                plan.Name + "  ·  " + roster.Ships.Count + " 艘  ·  已分配 " + roster.Ships.Count(s => s.Sea > 0)
-                + " 艘  ·  " + plan.Labels.Count + " 个贴条", Current));
+                LivePlan.Name + "  ·  " + LiveRoster.Ships.Count + " 艘  ·  已分配 " + LiveRoster.Ships.Count(s => s.Sea > 0)
+                + " 艘  ·  " + LivePlan.Labels.Count + " 个贴条", Current));
             Publish(draft);
         }
 

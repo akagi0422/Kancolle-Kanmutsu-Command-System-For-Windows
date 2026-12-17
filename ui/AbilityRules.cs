@@ -55,7 +55,7 @@ namespace Kcs
             return query.Text.Length == 0 || query.Matches(NameKey) || query.Matches(TypeKey) ||
                 Name.IndexOf(query.Text, StringComparison.OrdinalIgnoreCase) >= 0 ||
                 Kana.IndexOf(query.Text, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                ShipCategory.CodeFor(ShipCategory.Rank(Type)).Equals(query.Text, StringComparison.OrdinalIgnoreCase);
+                ShipCategory.CodeFor(ShipCategory.RankKey(TypeKey)).Equals(query.Text, StringComparison.OrdinalIgnoreCase);
         }
     }
 

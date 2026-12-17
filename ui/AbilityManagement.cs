@@ -30,18 +30,17 @@ namespace Kcs
         private void AbilitiesChanged(string message)
         {
             if (roster == null) { ShowPending(); return; }
-            var selection = new HashSet<int>(Fleet.SelectedItems.Cast<FleetRow>().Select(r => r.Ship.Id));
+            var selection = SelectionIds();
             Rebuild(Destination.SelectedIndex, true);
-            foreach (FleetRow row in Fleet.Items)
-                if (selection.Contains(row.Ship.Id)) Fleet.SelectedItems.Add(row);
+            RestoreSelection(selection);
             Status.Text = message;
         }
 
         private bool CanEditAbilities()
         {
             if (abilityError == null) return true;
-            Error("适性库加载失败，请检查文件后按 F5", new Exception(database.FilePath + "\n" +
-                abilityError.Message + "\n当前沿用 " + database.Current.Caption + "，原文件未被覆盖。"));
+            this.Warn("适性库加载失败，请检查文件后按 F5", database.FilePath + "\n" +
+                abilityError.Message + "\n当前沿用 " + database.Current.Caption + "，原文件未被覆盖。");
             return false;
         }
 
@@ -55,15 +54,13 @@ namespace Kcs
         private void OpenAbilities(bool pendingOnly)
         {
             if (!CanEditAbilities()) return;
-            var page = CreateAbilityWindow(pendingOnly);
-            page.Owner = this;
-            page.ShowDialog();
+            CreateAbilityWindow(pendingOnly).ShowFor(this);
         }
 
         private void EditForm(FormRule form)
         {
             if (!CanEditAbilities()) return;
-            new AbilityEditWindow(database, form, AbilitiesChanged) { Owner = this }.ShowDialog();
+            new AbilityEditWindow(database, form, AbilitiesChanged).ShowFor(this);
         }
     }
 

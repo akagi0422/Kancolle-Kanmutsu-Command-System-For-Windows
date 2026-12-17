@@ -26,8 +26,7 @@ namespace Kcs
             this.game = game;
             this.file = file;
             this.changed = changed;
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea();
             bool import = incoming != null;
             Heading.Text = Title = game != null ? "游戏资料更新预览" : import ? "导入适性库" : "适性库版本记录";
             ApplyButton.Content = game != null ? "应用更新" : import ? "确认导入" : "恢复此版本";
@@ -182,7 +181,7 @@ namespace Kcs
                         incoming == null ? "已恢复适性库版本" : "已导入适性规则");
                 Close();
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "适性库未更新", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { this.Warn("适性库未更新", ex.Message); }
         }
     }
 }

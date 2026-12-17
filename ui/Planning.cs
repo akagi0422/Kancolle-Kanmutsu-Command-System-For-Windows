@@ -32,9 +32,7 @@ namespace Kcs
         private void ShowMarkEditor(IList<FleetRow> targets)
         {
             if (targets.Count == 0) return;
-            var editor = CreateMarkEditor(targets);
-            editor.Owner = this;
-            editor.ShowDialog();
+            CreateMarkEditor(targets).ShowFor(this);
         }
 
         private MarkWindow CreateMarkEditor(IList<FleetRow> targets)
@@ -47,7 +45,7 @@ namespace Kcs
         {
             if (history == null) return false;
             var next = plan.WithMarks(ids, favorite, reserved, note);
-            var selected = new HashSet<int>(Fleet.SelectedItems.Cast<FleetRow>().Select(r => r.Ship.Id));
+            var selected = SelectionIds();
             try
             {
                 var changes = new List<string>();
@@ -62,11 +60,9 @@ namespace Kcs
                     new FleetSnapshot(roster.Data, next.Serialize()));
                 ApplyHistory(false);
             }
-            catch (Exception ex) { Error("未能保存舰娘标记", ex); return false; }
+            catch (Exception ex) { this.Warn("未能保存舰娘标记", ex.Message); return false; }
 
-            // A mark or a note can make a ship leave the current search result.
-            foreach (FleetRow row in Fleet.Items)
-                if (selected.Contains(row.Ship.Id)) Fleet.SelectedItems.Add(row);
+            RestoreSelection(selected);
             Status.Text = "已保存 " + ids.Length + " 艘舰娘的标记";
             return true;
         }

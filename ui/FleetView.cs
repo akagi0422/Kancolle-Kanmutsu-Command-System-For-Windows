@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Media;
 
 namespace Kcs
@@ -56,21 +58,18 @@ namespace Kcs
                     (Mark.HasNote ? "\n" + Mark.Note : "");
             }
         }
-        private readonly string nameKey;
-        private readonly string typeKey;
         private readonly string noteKey;
 
-        public FleetRow(Ship ship, Area tag, ShipMark mark, AbilityRules rules)
+        public FleetRow(Ship ship, Area tag, ShipMark mark, AbilityRules rules, FleetRow prior)
         {
             Ship = ship;
             Tag = tag;
             Mark = mark;
             noteKey = PinyinQuery.Fold(mark.Note);
-            nameKey = PinyinQuery.Fold(ship.Name);
-            typeKey = PinyinQuery.Fold(ship.Type);
-            Skills = new Capabilities(ship, rules);
+            Skills = prior != null && prior.Ship == ship && prior.Skills.Rules == rules ?
+                prior.Skills : new Capabilities(ship, rules);
             Ability = Landing.From(Skills.Form.Values[0], Skills.Form.Values[1]);
-            TypeRank = ShipCategory.Rank(ship.Type);
+            TypeRank = ShipCategory.RankKey(Skills.Form.TypeKey);
             Code = ShipCategory.CodeFor(TypeRank);
         }
 
@@ -96,11 +95,42 @@ namespace Kcs
             return Ship.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                    Ship.Kana.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                    Ship.Id.ToString().Contains(query) || Code.Equals(query, StringComparison.OrdinalIgnoreCase) ||
-                   search.Matches(nameKey) || search.Matches(typeKey, whole: true) ||
+                   search.Matches(Skills.Form.NameKey) || search.Matches(Skills.Form.TypeKey, whole: true) ||
                    (Mark.HasNote && (Mark.Note.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
                                      search.Matches(noteKey)));
         }
 
         public override string ToString() { return ShipTip; }
+
+        internal static List<FleetRow> Order(IEnumerable<FleetRow> visible, string order, bool descending)
+        {
+            Func<FleetRow, object> key;
+            switch (order)
+            {
+                case "Id": key = r => r.Ship.Id; break;
+                case "Name": key = r => r.Ship.Name; break;
+                case "Type": key = r => r.TypeRank; break;
+                case "Speed": key = r => r.Ship.Speed; break;
+                case "Sea": key = r => r.Ship.Sea; break;
+                case "Ability": key = r => r.Ability.Rank; break;
+                case "Asw": key = r => r.Ship.Asw; break;
+                case "Luck": key = r => r.Ship.Luck; break;
+                case "Transport": key = r => r.Skills.TransportRank; break;
+                case "Air": key = r => r.Skills.AirRank; break;
+                default: key = r => r.Ship.Level; break;
+            }
+
+            // Keep missing POI values at the end in either direction.
+            var knownFirst = visible.OrderBy(r => key(r) == null);
+            var ordered = descending ? knownFirst.ThenByDescending(key) : knownFirst.ThenBy(key);
+            if (order == "Type") ordered = ordered.ThenBy(r => r.Ship.Type);
+            switch (order)
+            {
+                case "Type": case "Ability": case "Transport": case "Air": case "Asw": case "Luck":
+                    return ordered.ThenBy(r => r.Ship.Name).ThenByDescending(r => r.Ship.Level).ToList();
+                case "Name": return ordered.ThenByDescending(r => r.Ship.Level).ToList();
+                default: return ordered.ToList();
+            }
+        }
     }
 }

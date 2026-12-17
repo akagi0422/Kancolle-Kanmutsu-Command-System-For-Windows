@@ -21,7 +21,7 @@ namespace Kcs
         internal string[] Fields { get; set; }
     }
 
-    internal sealed class Roster
+    internal sealed partial class Roster
     {
         // Filenames are startup hints only. A POI update can change a file's encoding in place.
         private static readonly string[] DefaultFiles = {
@@ -157,7 +157,7 @@ namespace Kcs
                 int id = Number(cells[0], 1, int.MaxValue, at + "的舰 ID");
                 if (!ids.Add(id)) throw new InvalidDataException(at + "的舰 ID 重复：" + id);
                 row.OriginalSea = cells[4] == "" || cells[4] == "NA" ? 0 :
-                    Number(cells[4], 0, 998, at + "的出击海域（0–998）");
+                    Number(cells[4], 0, EventPlan.Limit, at + "的出击海域（0–998）");
                 row.Ship = new Ship {
                     Id = id, Name = cells[1], Kana = cells[2], Type = cells[5], Sea = row.OriginalSea,
                     Speed = Number(cells[6], 0, int.MaxValue, at + "的速力"),
@@ -225,22 +225,7 @@ namespace Kcs
 
         public void VerifyCurrent()
         {
-            if (!File.ReadAllBytes(FilePath).SequenceEqual(saved))
-                throw new IOException("名单已在其他程序中更改。请按 F5 重新加载。");
-        }
-
-        public void Assign(IEnumerable<Ship> selection, int sea)
-        {
-            if (sea < 0 || sea > 998)
-                throw new ArgumentOutOfRangeException("sea", "海域编号应在 0 到 998 之间。");
-            var targets = new HashSet<Ship>(selection);
-            if (!targets.IsSubsetOf(Ships)) throw new ArgumentException("选择的舰娘不属于当前名单。");
-            if (targets.All(s => s.Sea == sea)) return;
-
-            byte[] bytes = Render(s => targets.Contains(s) ? sea : s.Sea);
-            WriteFile(FilePath, bytes, saved);
-            saved = bytes;
-            foreach (var ship in targets) ship.Sea = sea;
+            AtomicFile.Verify(FilePath, saved, "名单已在其他程序中更改。请按 F5 重新加载。");
         }
 
         // Reuse the original CSV as a template, including unknown columns, BOM and quoting.
@@ -261,11 +246,17 @@ namespace Kcs
             return encoding.GetBytes(text.ToString());
         }
 
+        internal bool IsProtectedPath(string path)
+        {
+            return new[] { FilePath, FilePath + ".bak", FilePath + EventPlan.Suffix,
+                FilePath + HistoryStore.Suffix, FilePath + HistoryStore.LockSuffix }
+                .Contains(path, StringComparer.OrdinalIgnoreCase);
+        }
+
         private string ReportPath(string path)
         {
             path = Path.GetFullPath(path);
-            if (new[] { FilePath, FilePath + ".bak", FilePath + ".kcs.xml", FilePath + ".kcs.history", FilePath + ".kcs.lock" }
-                .Contains(path, StringComparer.OrdinalIgnoreCase))
+            if (IsProtectedPath(path))
                 throw new IOException("不能覆盖当前名单、备份或活动设置，请另选文件名。");
             return path;
         }
@@ -275,58 +266,7 @@ namespace Kcs
             path = ReportPath(path);
             if (!String.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("请使用 .xlsx 扩展名保存 Excel 工作簿。");
-            WriteFile(path, content, null);
-        }
-
-        // Kept for parity checks against the original console's GBK report.
-        public void Export(string path, string eventName, IList<string> labels)
-        {
-            path = ReportPath(path);
-            if (labels.Count < Ships.Max(s => s.Sea) || labels.Count > 998)
-                throw new InvalidDataException("请检查贴条数量，确保所有已分配海域都包含在内。");
-
-            var text = new StringBuilder();
-            if (encoding.CodePage == 65001) text.Append('\uFEFF');
-            text.AppendLine(Quote(eventName + " 锁船表"));
-            var areas = Ships.ToLookup(s => s.Sea);
-            for (int i = 0; i < labels.Count; i++)
-            {
-                text.AppendLine(Quote(labels[i]));
-                text.AppendLine("艦种,艦名,等级");
-                if (!areas.Contains(i + 1)) text.AppendLine("未分配");
-                foreach (var ship in areas[i + 1])
-                    text.AppendLine(Quote(ship.Type) + "," + Quote(ship.Name) + "," +
-                        ship.Level.ToString(CultureInfo.InvariantCulture));
-            }
-            try { WriteFile(path, encoding.GetBytes(text.ToString()), null); }
-            catch (EncoderFallbackException error)
-            {
-                throw new InvalidDataException("活动或贴条名称中含有无法用 " + EncodingName + " 保存的字符。", error);
-            }
-        }
-
-        private static string Quote(string text)
-        {
-            if (text.IndexOfAny(new[] { '"', ',', '\r', '\n' }) < 0) return text;
-            return "\"" + text.Replace("\"", "\"\"") + "\"";
-        }
-
-        private static void WriteFile(string path, byte[] bytes, byte[] expected)
-        {
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllBytes(temp, bytes);
-                if (expected != null)
-                {
-                    if (!File.ReadAllBytes(path).SequenceEqual(expected))
-                        throw new IOException("名单已在其他程序中更改，请重新加载后再操作。");
-                    File.Replace(temp, path, path + ".bak");
-                }
-                else if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            AtomicFile.Write(path, content);
         }
     }
 }

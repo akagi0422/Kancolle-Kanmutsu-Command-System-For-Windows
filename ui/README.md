@@ -240,4 +240,8 @@ The standalone check starts the app in a fresh directory containing only the EXE
 
 The GUI build writes `build\KCS.UI.exe` independently of the C Makefile. Data tests use temporary fixtures and copies. They cover ID-based imports, GBK and UTF-8 round trips, conflict decisions, returning IDs, selective history removal, branches, archive restores, concurrent edits and failed-write rollback.
 
+Use `.\ui\tests\test-ui.cmd --benchmark` to time combined filter changes and favorite saves on a fresh copy of the roster. After warm-up, the script reports the median of 101 filter changes and 31 favorite changes. Use the same roster and machine for comparisons. The timings exclude screenshot rendering.
+
+The desktop app saves the roster and event settings through `FleetHistory`. Only the roster tests compile `tests\LegacyRoster.cs`, which contains the older direct-write and CSV report routines used for compatibility checks.
+
 The offscreen UI test uses the bundled roster or a replacement with at least two types, two speeds and one unassigned ship. It checks the update preview, missing-ship confirmation, history and archive controls, settings, marks, filters, live statistics, type selection, theme persistence, drag targets and row menu actions. It opens an exported workbook to check tag colors, sheet structure, filters, frozen panes, statistics and multiline notes. Pass `ui\obj\preview.png` to render the views and save local test workbooks next to the screenshots.

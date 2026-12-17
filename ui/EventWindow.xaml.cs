@@ -48,7 +48,7 @@ namespace Kcs
         {
             InitializeComponent();
             originalPlan = original;
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea(heightOnly: true);
             minimum = Math.Max(1, highestSea);
             hint = highestSea > 0
                 ? "已有舰娘分配到贴条 " + highestSea + "，至少保留 " + minimum + " 个贴条。"
@@ -96,8 +96,8 @@ namespace Kcs
         private void EditColor(object sender, RoutedEventArgs e)
         {
             var item = (Draft)((Button)sender).DataContext;
-            var dialog = new ColorWindow(item.Id, item.Name, item.Color) { Owner = this };
-            if (dialog.ShowDialog() == true) item.Color = dialog.Result;
+            var dialog = new ColorWindow(item.Id, item.Name, item.Color);
+            if (dialog.ShowFor(this) == true) item.Color = dialog.Result;
         }
 
         private EventPlan CreateResult()

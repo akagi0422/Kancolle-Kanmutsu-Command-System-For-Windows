@@ -12,8 +12,7 @@ namespace Kcs
         internal StrengthWindow()
         {
             InitializeComponent();
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            this.FitWorkArea();
             TypeHeading.Margin = new Thickness(0, 0, SystemParameters.VerticalScrollBarWidth, 0);
         }
 

@@ -15,6 +15,7 @@ namespace Kcs
         private const int MaxDocument = 128 * 1024 * 1024;
         private const long MaxExpanded = 512L * 1024 * 1024;
         internal const string Suffix = ".kcs.history";
+        internal const string LockSuffix = ".kcs.lock";
 
         private static XElement Part(string name, byte[] bytes, byte[] prior)
         {
@@ -166,33 +167,28 @@ namespace Kcs
 
         private static void Verify(string file, byte[] expected)
         {
-            if (expected == null ? File.Exists(file) : !File.Exists(file) ||
-                new FileInfo(file).Length != expected.Length || !File.ReadAllBytes(file).SequenceEqual(expected))
-                throw new IOException("名单、活动配置或历史已在其他程序中更改。请按 F5 重新加载后再操作。");
+            AtomicFile.Verify(file, expected, "名单、活动配置或历史已在其他程序中更改。请按 F5 重新加载后再操作。");
         }
 
         private static void Replace(string path, byte[] expected, byte[] bytes, bool backup = false)
         {
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
+            if (bytes != null) AtomicFile.Write(path, bytes, () => Verify(path, expected), backup);
+            else
             {
-                if (bytes != null) File.WriteAllBytes(temp, bytes);
+                // Restoring a snapshot taken before a sidecar existed.
                 Verify(path, expected);
-                if (bytes == null) File.Delete(path);
-                else if (expected == null) File.Move(temp, path);
-                else File.Replace(temp, path, backup ? path + ".bak" : null);
+                File.Delete(path);
             }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
         }
 
         internal static byte[] Commit(FleetHistory draft, FleetSnapshot previous, byte[] saved)
         {
-            string csv = draft.Path, xml = csv + ".kcs.xml", log = csv + Suffix;
+            string csv = draft.Path, xml = csv + EventPlan.Suffix, log = csv + Suffix;
             var next = draft.Current;
             var packed = Pack(draft);
             // Serialize GUI writers. Verify even unchanged files, then publish the CSV
             // last so that a failed metadata save never replaces the user's .bak.
-            using (new FileStream(csv + ".kcs.lock", FileMode.CreateNew, FileAccess.ReadWrite,
+            using (new FileStream(csv + LockSuffix, FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, 1, FileOptions.DeleteOnClose))
             {
                 Verify(csv, previous.Csv);

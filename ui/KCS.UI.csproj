@@ -40,6 +40,7 @@
     <Page Include="Light.xaml" />
     <Page Include="Dark.xaml" />
     <Compile Include="Theme.cs" />
+    <Compile Include="WindowActions.cs" />
     <Compile Include="MainWindow.xaml.cs" />
     <Compile Include="EventWindow.xaml.cs" />
     <Compile Include="ColorWindow.xaml.cs" />
@@ -51,6 +52,7 @@
     <Compile Include="RosterUpdate.cs" />
     <Compile Include="FleetHistory.cs" />
     <Compile Include="HistoryStore.cs" />
+    <Compile Include="AtomicFile.cs" />
     <Compile Include="FleetStrength.cs" />
     <Compile Include="FleetWorkbook.cs" />
     <Compile Include="WorkbookWriter.cs" />

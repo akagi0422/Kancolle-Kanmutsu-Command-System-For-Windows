@@ -1,17 +1,10 @@
 <Window x:Class="Kcs.UpdateWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="POI 增量更新  ·  KCS"
-        Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Style="{StaticResource ListWindow}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Width="974" Height="692" MinWidth="824" MinHeight="505" PreviewKeyDown="Keys">
   <Window.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FleetStyles.xaml"/>
-      </ResourceDictionary.MergedDictionaries>
-      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
-      <Style x:Key="Sub" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       </Style>
       <Style x:Key="Tab" TargetType="RadioButton">
@@ -108,18 +101,8 @@
                  ScrollViewer.VerticalScrollBarVisibility="Visible" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  HorizontalContentAlignment="Stretch" AutomationProperties.Name="增量更新预览">
           <ListBox.ItemContainerStyle>
-            <Style TargetType="ListBoxItem">
-              <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-              <Setter Property="Focusable" Value="False"/>
-              <Setter Property="Template">
-                <Setter.Value>
-                  <ControlTemplate TargetType="ListBoxItem">
-                    <Border Padding="13,8" BorderBrush="{DynamicResource SoftLine}" BorderThickness="0,0,0,1">
-                      <ContentPresenter/>
-                    </Border>
-                  </ControlTemplate>
-                </Setter.Value>
-              </Setter>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListEntry}">
+              <Setter Property="Padding" Value="13,8"/>
             </Style>
           </ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate>

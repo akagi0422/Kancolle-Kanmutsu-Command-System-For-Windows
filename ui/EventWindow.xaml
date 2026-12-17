@@ -1,18 +1,10 @@
 <Window x:Class="Kcs.EventWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="活动与贴条设置" Style="{StaticResource BaseWindow}" Background="{DynamicResource Surface}"
+        Title="活动与贴条设置" Style="{StaticResource ListWindow}" Background="{DynamicResource Surface}"
         Width="526" Height="600" MinWidth="432" MinHeight="372"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FocusManager.FocusedElement="{Binding ElementName=EventNameBox}">
-  <Window.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FleetStyles.xaml"/>
-      </ResourceDictionary.MergedDictionaries>
-      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
-    </ResourceDictionary>
-  </Window.Resources>
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -70,15 +62,9 @@
              VirtualizingStackPanel.VirtualizationMode="Recycling"
              KeyboardNavigation.TabNavigation="Continue">
       <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem">
-          <Setter Property="Focusable" Value="False"/>
-          <Setter Property="Template">
-            <Setter.Value>
-              <ControlTemplate TargetType="ListBoxItem">
-                <ContentPresenter Margin="0,3,12,4"/>
-              </ControlTemplate>
-            </Setter.Value>
-          </Setter>
+        <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListEntry}">
+          <Setter Property="Padding" Value="0,3,12,4"/>
+          <Setter Property="BorderThickness" Value="0"/>
         </Style>
       </ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate>

@@ -1,14 +1,8 @@
 <Window x:Class="Kcs.AbilityReviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="适性库变更预览" Style="{StaticResource BaseWindow}" WindowStartupLocation="CenterOwner"
+        Title="适性库变更预览" Style="{StaticResource ListWindow}" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" Width="912" Height="650" MinWidth="740" MinHeight="480">
-  <Window.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="FleetStyles.xaml"/></ResourceDictionary.MergedDictionaries>
-      <Style TargetType="ScrollBar" BasedOn="{StaticResource Scroll}"/>
-    </ResourceDictionary>
-  </Window.Resources>
   <Grid Margin="22,18,22,16">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>

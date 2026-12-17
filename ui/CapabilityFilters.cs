@@ -24,9 +24,8 @@ namespace Kcs
             Includes = includes ?? (r => true);
         }
 
-        public void UpdateCount(IEnumerable<FleetRow> candidates)
+        public void UpdateCount(int value)
         {
-            int value = candidates.Count(Includes);
             if (value == Count) return;
             Count = value;
             if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("Count"));
@@ -63,9 +62,11 @@ namespace Kcs
 
         public int AswBonus { get; set; }
         public readonly FilterChoice Asw;
+        private readonly FilterChoice[][] groups;
         public CapabilityFilters()
         {
             Asw = new FilterChoice("先制对潜", "#087475", "", r => r.Skills.AswGap <= AswBonus);
+            groups = new[] { LandingOptions, TransportOptions, AirOptions, MarkOptions, new[] { Asw }, new[] { Luck } };
             Describe(new AbilityRules());
         }
 
@@ -108,22 +109,42 @@ namespace Kcs
             new FilterChoice("未知", Neutral, "尚未确认制空适性", r => r.Skills.AirRank == 0 && r.Skills.AirIncomplete)
         };
 
-        // Each count previews the result of changing just that option. Apply the search,
-        // scope, type and speed once before this step, even for the most expensive queries.
-        public IEnumerable<FleetRow> Apply(List<FleetRow> candidates, List<ShipCategory> types,
-            HashSet<string> selectedTypes, params FilterChoice[] selected)
+        // A preview ignores only its own group. Two failed groups exclude a ship
+        // from every preview. Type counts ignore the type selection itself.
+        public List<FleetRow> Apply(IEnumerable<FleetRow> candidates, List<ShipCategory> types,
+            HashSet<string> selectedTypes, FilterChoice[] active)
         {
-            var active = selected.Where(c => c != null && !c.Unrestricted).ToArray();
-            var counts = candidates.Where(r => active.All(c => c.Includes(r))).ToLookup(r => r.Ship.Type);
-            foreach (var type in types) type.ShowCount(counts[type.Name].Count());
-            if (selectedTypes.Count != 0) candidates = candidates.Where(r => selectedTypes.Contains(r.Ship.Type)).ToList();
-            foreach (var group in new[] { LandingOptions, TransportOptions, AirOptions, MarkOptions, new[] { Asw }, new[] { Luck } })
+            var selected = groups.Select(g => g.FirstOrDefault(active.Contains)).ToArray();
+            var visible = new List<FleetRow>();
+            var byType = types.ToDictionary(t => t.Name, t => 0);
+            var counts = groups.Select(g => new int[g.Length]).ToArray();
+            foreach (var row in candidates)
             {
-                var others = active.Except(group).ToArray();
-                var subset = candidates.Where(r => others.All(c => c.Includes(r))).ToList();
-                foreach (var choice in group) choice.UpdateCount(subset);
+                int missed = -1, failures = 0;
+                for (int i = 0; i < selected.Length; i++)
+                {
+                    if (selected[i] == null || selected[i].Includes(row)) continue;
+                    missed = i;
+                    if (++failures == 2) break;
+                }
+                if (failures == 2) continue;
+                if (failures == 0) byType[row.Ship.Type]++;
+                if (selectedTypes.Count != 0 && !selectedTypes.Contains(row.Ship.Type)) continue;
+                if (failures == 0) visible.Add(row);
+                for (int i = 0; i < groups.Length; i++)
+                {
+                    if (failures != 0 && i != missed) continue;
+                    for (int j = 0; j < groups[i].Length; j++)
+                    {
+                        var choice = groups[i][j];
+                        if (choice == selected[i] ? i != missed : choice.Includes(row)) counts[i][j]++;
+                    }
+                }
             }
-            return candidates.Where(r => active.All(c => c.Includes(r)));
+            foreach (var type in types) type.ShowCount(byType[type.Name]);
+            for (int i = 0; i < groups.Length; i++)
+                for (int j = 0; j < groups[i].Length; j++) groups[i][j].UpdateCount(counts[i][j]);
+            return visible;
         }
     }
 }

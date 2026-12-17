@@ -57,9 +57,10 @@ namespace Kcs
     }
 
     // The console stores numeric assignments only. Keep names, colors and marks in the GUI sidecar.
-    internal sealed class EventPlan
+    internal sealed partial class EventPlan
     {
         internal const int Limit = 998;
+        internal const string Suffix = ".kcs.xml";
         internal const string DefaultName = "活动海域";
         private const int MaxXmlBytes = 16 * 1024 * 1024;
         private readonly Dictionary<int, ShipMark> marks = new Dictionary<int, ShipMark>();
@@ -116,19 +117,23 @@ namespace Kcs
             return next;
         }
 
-        // A null field keeps each ship's original value when editing a mixed selection.
+        internal EventPlan Copy() { return WithSettings(Name, Labels); }
+
         public EventPlan WithMarks(IEnumerable<int> ids, bool? favorite, bool? reserved, string note)
         {
-            var next = WithSettings(Name, Labels);
-            foreach (int id in ids)
-            {
-                if (id < 1) throw new ArgumentOutOfRangeException("ids");
-                var old = MarkFor(id);
-                var mark = new ShipMark(favorite ?? old.Favorite, reserved ?? old.Reserved, note ?? old.Note);
-                if (mark.IsEmpty) next.marks.Remove(id);
-                else next.marks[id] = mark;
-            }
+            var next = Copy();
+            foreach (int id in ids) next.SetMark(id, favorite, reserved, note);
             return next;
+        }
+
+        // Only mutate the draft. Null keeps the original field in a mixed selection.
+        internal void SetMark(int id, bool? favorite, bool? reserved, string note)
+        {
+            if (id < 1) throw new ArgumentOutOfRangeException("id");
+            var old = MarkFor(id);
+            var mark = new ShipMark(favorite ?? old.Favorite, reserved ?? old.Reserved, note ?? old.Note);
+            if (mark.IsEmpty) marks.Remove(id);
+            else marks[id] = mark;
         }
 
         public static EventPlan Default(int count)
@@ -138,7 +143,7 @@ namespace Kcs
 
         public static EventPlan Load(string csv, int highestSea)
         {
-            string path = csv + ".kcs.xml";
+            string path = csv + Suffix;
             if (!File.Exists(path)) return Default(highestSea);
 
             if (new FileInfo(path).Length > MaxXmlBytes)
@@ -193,11 +198,7 @@ namespace Kcs
 
         public void VerifyCurrent(string csv)
         {
-            string path = csv + ".kcs.xml";
-            if (snapshot == null ? File.Exists(path) :
-                !File.Exists(path) || new FileInfo(path).Length != snapshot.Length ||
-                !File.ReadAllBytes(path).SequenceEqual(snapshot))
-                throw new IOException("活动设置或舰娘标记已在其他程序中更改。请按 F5 重新加载。");
+            AtomicFile.Verify(csv + Suffix, snapshot, "活动设置或舰娘标记已在其他程序中更改。请按 F5 重新加载。");
         }
 
         // Labels inferred from a CSV would otherwise vanish when its highest tag is released.
@@ -209,6 +210,7 @@ namespace Kcs
 
         internal byte[] SerializeUnlessUnchanged(EventPlan previous)
         {
+            if (this == previous) return snapshot;
             var bytes = Serialize();
             return bytes.SequenceEqual(previous.Serialize()) ? previous.Data : bytes;
         }
@@ -237,23 +239,6 @@ namespace Kcs
                     throw new InvalidDataException("活动配置文件过大，请缩短备注。");
                 return stream.ToArray();
             }
-        }
-
-        public void Save(string csv, EventPlan previous = null)
-        {
-            string path = csv + ".kcs.xml";
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                byte[] data = Serialize();
-                File.WriteAllBytes(temp, data);
-                if (previous != null) previous.VerifyCurrent(csv);
-                if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
-                snapshot = data;
-                savedLabels = Labels.Count;
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
         }
     }
 }

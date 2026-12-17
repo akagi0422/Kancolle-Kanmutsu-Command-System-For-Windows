@@ -142,7 +142,7 @@ namespace Kcs
         {
             if (pressedRow == null) return;
             e.Handled = true;
-            FinishGesture(e.GetPosition(Board), Confirm);
+            FinishGesture(e.GetPosition(Board), this.Confirm);
         }
 
         private void FinishGesture(Point point, Func<string, string, bool> confirm)
@@ -212,7 +212,7 @@ namespace Kcs
             }
             if (item != null) SelectForMenu((FleetRow)item.DataContext);
             if (Fleet.SelectedItems.Count == 0) { e.Handled = true; return; }
-            BuildShipMenu(Confirm, ShowMarkEditor);
+            BuildShipMenu(this.Confirm, ShowMarkEditor);
         }
 
         private MenuItem CommandItem(string title, string icon, Action action)
@@ -255,7 +255,7 @@ namespace Kcs
             ShipMenu.Items.Add(CommandItem(reserved ? "解除保留" : "保留至后段", reserved ? "\uE72E" : "\uE785",
                 () => SaveMarks(ids, null, !reserved, null)));
             ShipMenu.Items.Add(CommandItem(batch.Count > 1 ? "批量编辑备注" : "编辑备注", "\uE70F", () => edit(batch)));
-            var release = CommandItem("取消派遣", "\uE777", () => ReleaseRows(batch, confirm));
+            var release = CommandItem("取消派遣", "\uE777", () => AssignRows(batch, 0, confirm));
             release.IsEnabled = batch.Any(r => r.Ship.Sea > 0);
             ShipMenu.Items.Add(release);
             var ability = CommandItem("编辑舰娘适性", "\uE8F1", () => EditForm(batch[0].Skills.Form));

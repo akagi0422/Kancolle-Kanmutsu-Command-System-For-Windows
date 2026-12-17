@@ -184,8 +184,7 @@ namespace Kcs
             using (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
                 4096, FileOptions.DeleteOnClose))
             {
-                Verify();
-                Write(path, data);
+                AtomicFile.Write(path, data, Verify);
             }
             snapshot = data;
             Current = next;
@@ -197,24 +196,11 @@ namespace Kcs
         {
             destination = Path.GetFullPath(destination);
             if (!String.Equals(Path.GetExtension(destination), ".xml", StringComparison.OrdinalIgnoreCase) ||
-                destination.EndsWith(".kcs.xml", StringComparison.OrdinalIgnoreCase) ||
+                destination.EndsWith(EventPlan.Suffix, StringComparison.OrdinalIgnoreCase) ||
                 String.Equals(Path.GetFileName(destination), "KCS.Abilities.xml", StringComparison.OrdinalIgnoreCase) ||
                 String.Equals(path, destination, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("请选择其他 XML 文件名，避免覆盖活动设置或正在使用的数据库。");
-            Verify();
-            Write(destination, Serialize(Current, new AbilityRules[0], complete, false));
-        }
-
-        private static void Write(string target, byte[] data)
-        {
-            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllBytes(temp, data);
-                if (File.Exists(target)) File.Replace(temp, target, null);
-                else File.Move(temp, target);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            AtomicFile.Write(destination, Serialize(Current, new AbilityRules[0], complete, false), Verify);
         }
     }
 }
