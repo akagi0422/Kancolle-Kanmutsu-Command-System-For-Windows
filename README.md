@@ -316,6 +316,8 @@ XML 导入或版本恢复若会覆盖已有自定义项，也须输入 `确认�
 .\ui\tests\test-standalone.cmd
 ```
 
+运行 `.\ui\tests\test-ui.cmd --benchmark` 可用临时名单副本测量组合筛选和保存星标的耗时。脚本先预热，再分别测量 101 次筛选切换和 31 次星标修改，报告耗时中位数。比较不同版本时请使用同一台电脑和同一份名单。
+
 默认测试无需联网。要验证在线检查，可单独运行 `.\ui\tests\test-standalone.cmd --online`。更多测试选项、适性 XML 示例和数据来源见 [图形版英文说明](ui/README.md)。
 
 ### 构建命令行版
