@@ -45,6 +45,9 @@ internal static partial class TestUi
             }, Encoding.UTF8);
             Invoke(window, "LoadFile", local);
             var fleet = (ListBox)window.FindName("Fleet");
+            var encoding = (TextBlock)window.FindName("RosterEncoding");
+            Check(encoding.Text == "GBK" && ((FrameworkElement)window.FindName("EncodingBadge")).Visibility == Visibility.Visible,
+                "Missing GBK encoding indicator");
             var dashboard = (Window)Invoke(window, "GetStrengthWindow");
             Func<int, object> row = id => fleet.Items.Cast<object>().Single(r => Field(r, "Id") == id);
             Func<int, object> mark = id => Property(row(id), "Mark");
@@ -81,6 +84,8 @@ internal static partial class TestUi
             log.Close();
             var page = update();
             var apply = (Button)page.FindName("ApplyButton");
+            Check(((TextBlock)page.FindName("Guide")).Text.Contains("GBK → UTF-8（带 BOM）") && encoding.Text == "GBK",
+                "Missing encoding change in POI preview or changed the active file prematurely");
             Check(!apply.IsEnabled, "Disappeared ships require explicit consent");
             ((RadioButton)page.FindName("Missing")).IsChecked = true;
             var changes = (ListBox)page.FindName("Changes");
@@ -108,6 +113,9 @@ internal static partial class TestUi
                 Render(page, Path.ChangeExtension(preview, ".update-small.png"), 808, 465);
             }
             Click((Button)page.FindName("ApplyButton"));
+            Check(encoding.Text == "UTF-8" && ((string)((TextBlock)window.FindName("FileName")).ToolTip).Contains("带 BOM"),
+                "Status should reflect the imported encoding");
+            if (!String.IsNullOrEmpty(preview)) Render(window, Path.ChangeExtension(preview, ".utf8.png"), 980, 620);
             Check(sea(1) == 1 && sea(2) == 2 && sea(3) == 1 && sea(4) == 3 && sea(7) == 0, "Merge choices not applied");
             Check(Field(row(1), "Level") == 101 && note(1) == "留给后段" && (bool)Property(mark(1), "Favorite")
                 && note(2) == "" && remaining() == 2 && ((ListBox)window.FindName("Areas")).Items.Count == 3,
@@ -116,8 +124,10 @@ internal static partial class TestUi
                 exported.SequenceEqual(File.ReadAllBytes(incoming)), "CSV backup or POI original changed");
             Invoke(window, "LoadFile", local);
             Invoke(window, "MoveHistory", false);
+            Check(encoding.Text == "GBK", "Undo retained the imported encoding indicator");
             Check(Field(row(1), "Level") == 99 && (bool)Property(mark(5), "Reserved") && sea(3) == 2, "Main undo");
             Invoke(window, "MoveHistory", true);
+            Check(encoding.Text == "UTF-8", "Redo did not refresh the encoding indicator");
             Check(sea(3) == 1 && Field(row(1), "Level") == 101, "Main redo");
             fleet.SelectedItems.Add(row(7));
             ((ComboBox)window.FindName("Destination")).SelectedIndex = 1;

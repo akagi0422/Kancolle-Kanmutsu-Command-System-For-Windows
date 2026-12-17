@@ -32,6 +32,8 @@ internal static class TestStandalone
         var page = (Window)Call(main, "CreateAbilityWindow", false);
         Check(((ListBox)main.FindName("Fleet")).Items.Count == 0 &&
             ((ListBox)page.FindName("Forms")).Items.Count >= 871 && !File.Exists(db), "Failed offline startup");
+        Check(((FrameworkElement)main.FindName("EncodingBadge")).Visibility == Visibility.Collapsed,
+            "No roster should mean no encoding label");
         Console.WriteLine("Standalone EXE startup, no CSV, no sidecars passed.");
         if (input != "")
         {
@@ -67,6 +69,18 @@ internal static class TestStandalone
         }
         page.Close();
         main.Close();
+
+        string utf8 = Path.Combine(folder, "KanmutsuListUTF8.csv");
+        File.WriteAllText(utf8, "艦 ID,艦名,假名,艦隊,出擊海域,艦種,速力,等級\n" +
+            "32,雪風改二,ゆきかぜ,-1,0,駆逐艦,10,99", new System.Text.UTF8Encoding(false));
+        var auto = new Kcs.MainWindow();
+        Check(((ListBox)auto.FindName("Fleet")).Items.Count == 1 &&
+            ((TextBlock)auto.FindName("FileName")).Text == "KanmutsuListUTF8.csv" &&
+            ((TextBlock)auto.FindName("RosterEncoding")).Text == "UTF-8" &&
+            ((string)((FrameworkElement)auto.FindName("EncodingBadge")).ToolTip).Contains("无 BOM"),
+            "Did not auto-load UTF-8 CSV without BOM");
+        auto.Close();
+        Console.WriteLine("Standalone UTF-8 startup and encoding indicator passed.");
     }
 
     [STAThread]
@@ -92,7 +106,7 @@ internal static class TestStandalone
             finally
             {
                 AppDomain.Unload(domain);
-                foreach (string name in new[] { "KCS.UI.exe", "KCS.Abilities.xml", "KCS.UI.theme" })
+                foreach (string name in new[] { "KCS.UI.exe", "KCS.Abilities.xml", "KCS.UI.theme", "KanmutsuListUTF8.csv" })
                     File.Delete(Path.Combine(folder, name));
                 Directory.Delete(folder);
             }

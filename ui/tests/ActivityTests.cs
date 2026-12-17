@@ -13,7 +13,7 @@ namespace Kcs
             return FleetHistory.Open(roster, EventPlan.Load(file, roster.Ships.Max(s => s.Sea)));
         }
 
-        static void CheckUpdate(string file)
+        static void CheckUpdate(string file, Encoding incomingEncoding)
         {
             string oldCsv = Header + First.Replace("-1,0,", "-1,2,") + "\r\n" +
                 "12,吹雪,ふぶき,-1,3,駆逐艦,10,98,49\r\n" +
@@ -26,7 +26,7 @@ namespace Kcs
                 "42,吹雪改二,ふぶき,-1,\"NA\",駆逐艦,10,79,49,101,32,\"保留\n原格式⭐\"";
             string source = file + ".new.csv";
             File.WriteAllText(file, oldCsv, Gbk);
-            File.WriteAllText(source, newCsv, Encoding.UTF8);
+            File.WriteAllText(source, newCsv, incomingEncoding);
             var plan = new EventPlan("冬季", Labels).WithMarks(new[] { 42, 19 }, true, true, "後段\n⭐");
             plan.SetColor(2, "eCd496");
             plan.Save(file);
@@ -40,7 +40,7 @@ namespace Kcs
                 update.Rows.Single(r => r.Missing).Id == 19 && update.Matched == 3 && update.Added == 1, "Diff counts");
             var result = update.Result();
             CheckBytes(file, Gbk, oldCsv);
-            CheckBytes(source, Encoding.UTF8, newCsv);
+            CheckBytes(source, incomingEncoding, newCsv);
             var ships = Roster.FromBytes(file, result.Csv).Ships.ToDictionary(s => s.Id);
             Check(ships[42].Name == "吹雪改二" && ships[42].Level == 79 && ships[42].Sea == 2 &&
                 ships[42].Asw == 101 && ships[42].Luck == 32 && ships[99].Sea == 0 && ships[12].Sea == 3 &&
@@ -48,9 +48,9 @@ namespace Kcs
             update.Rows.First().Choice = 1;
             result = update.Result();
             log.Record(EditKind.Import, "POI 更新", update.Summary, result, update.FollowLocal());
-            CheckBytes(file, Encoding.UTF8, newCsv.Replace("\"NA\"", "\"2\""));
+            CheckBytes(file, incomingEncoding, newCsv.Replace("\"NA\"", "\"2\""));
             CheckBytes(file + ".bak", Gbk, oldCsv);
-            CheckBytes(source, Encoding.UTF8, newCsv);
+            CheckBytes(source, incomingEncoding, newCsv);
             var loaded = EventPlan.Load(file, 4);
             Check(loaded.ColorFor(2) == "#ECD496" && loaded.ColorFor(4) == TagColors.Default(4),
                 "POI import changed the color of a tag or a newly inferred tag");
@@ -62,7 +62,8 @@ namespace Kcs
             CheckBytes(file, Gbk, oldCsv);
             log = OpenLog(file);
             Check(log.Move(true) && log.Current.SameAs(result), "Persistent redo of UTF-8 import");
-            File.AppendAllText(source, "\n19,夕張改二,ゆうばり,-1,0,軽巡洋艦,10,103,55,120,40,NA", Encoding.UTF8);
+            CheckBytes(file, incomingEncoding, newCsv.Replace("\"NA\"", "\"2\""));
+            File.AppendAllText(source, "\n19,夕張改二,ゆうばり,-1,0,軽巡洋艦,10,103,55,120,40,NA", incomingEncoding);
             var returned = new RosterUpdate(Roster.Load(file), loaded, Roster.Load(source)).Result();
             Check(Roster.FromBytes(file, returned.Csv).Ships.Single(s => s.Id == 19).Sea == 1 &&
                 !EventPlan.FromBytes(returned.Xml, 4).Absent.ContainsKey(19), "Restore previous tag for returning ID");
@@ -80,7 +81,8 @@ namespace Kcs
             sequence.Delete(sequence.Steps[0]);
             var repaired = Roster.Load(local).Ships.Single();
             Check(repaired.Sea == 2 && repaired.Level == 71, "Removing preassignment discarded later POI tag");
-            Console.WriteLine("POI merge, conflict choices, absent/returning ships, byte-exact undo and redo passed.");
+            Console.WriteLine("POI GBK to UTF-8 ({0}), conflicts, absent/returning ships, byte-exact undo and redo passed.",
+                incomingEncoding.GetPreamble().Length == 0 ? "no BOM" : "BOM");
         }
 
         static void CheckColors(string file)

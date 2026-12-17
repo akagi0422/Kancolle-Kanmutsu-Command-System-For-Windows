@@ -97,6 +97,63 @@ namespace Kcs
             CheckBytes(file, encoding, edited.Replace("-1,3,", "-1,0,"));
         }
 
+        static void CheckUtf8(string dir)
+        {
+            string file = Path.Combine(dir, "KanmutsuListGBK.csv");
+            string[] headers = {
+                "艦 ID,艦名,假名,艦隊,出擊海域,艦種,速力,等級,對潛,幸運,裝備",
+                "\"艦　ＩＤ\",艦名,読み,艦隊,出撃海域,艦種,速力,レベル,対潜,運,装備"
+            };
+            foreach (bool bom in new[] { false, true })
+            {
+                var encoding = new UTF8Encoding(bom, true);
+                foreach (string header in headers)
+                {
+                    string csv = header + "\n37,\U00020BB7野,よしの,-1,\"NA\",軽巡洋艦,10,91,111,45,\"艦隊,⚓\r\n\U0001F30A\"";
+                    File.WriteAllText(file, csv, encoding);
+                    var roster = Roster.Load(file);
+                    var ship = roster.Ships.Single();
+                    Check(roster.EncodingName == "UTF-8" && roster.EncodingLabel == (bom ? "UTF-8（带 BOM）" : "UTF-8（无 BOM）"),
+                        "Encoding detection depended on filename or missed BOM");
+                    Check(ship.Id == 37 && ship.Name == "\U00020BB7野" && ship.Asw == 111 && ship.Luck == 45,
+                        "Unicode ship name or localized header");
+                    roster.Assign(roster.Ships, 15);
+                    CheckBytes(file, encoding, csv.Replace("\"NA\"", "\"15\""));
+                    CheckBytes(file + ".bak", encoding, csv);
+                }
+            }
+            byte[] broken = Encoding.UTF8.GetPreamble().Concat(Gbk.GetBytes(Header + First)).ToArray();
+            File.WriteAllBytes(file, broken);
+            Expect<InvalidDataException>(() => Roster.Load(file), "Invalid UTF-8 with BOM fell back to GBK");
+            Check(File.ReadAllBytes(file).SequenceEqual(broken), "Invalid UTF-8 was rewritten");
+            Console.WriteLine("UTF-8 with and without BOM, multilingual headers and lossless Unicode assignments passed.");
+        }
+
+        static void CheckStartupNames(string dir)
+        {
+            string child = Directory.CreateDirectory(Path.Combine(dir, "app")).FullName;
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "export.csv"), Header + First, Encoding.UTF8);
+                Check(Roster.FindDefault(child) == null, "Should not auto-open arbitrary CSV files");
+                string parent = Path.Combine(dir, "KanmutsuListUTF8.csv");
+                File.WriteAllText(parent, Header + First, Encoding.UTF8);
+                Check(Roster.FindDefault(child) == parent, "UTF-8 startup in parent folder");
+                foreach (string name in new[] { "KanmutsuList.csv", "KanmutsuListUTF-8.csv", "KanmutsuListUTF8.csv", "KanmutsuListGBK.csv" })
+                {
+                    string path = Path.Combine(child, name);
+                    File.WriteAllText(path, Header + First, Gbk);
+                    Check(Roster.FindDefault(child) == path && Roster.Load(path).EncodingName == "GBK",
+                        "Startup order or GBK detection failed for " + name);
+                }
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(child)) File.Delete(file);
+                Directory.Delete(child);
+            }
+        }
+
         static void CheckFailures(string file)
         {
             foreach (string invalid in new[] { Header + First + "\n" + First, Header + "1,2,3",
@@ -212,12 +269,15 @@ namespace Kcs
                 CheckRoundTrip(Path.Combine(dir, "GBK 名单.csv"), Gbk);
                 CheckRoundTrip(Path.Combine(dir, "UTF8.csv"), new UTF8Encoding(false));
                 CheckRoundTrip(Path.Combine(dir, "BOM.csv"), new UTF8Encoding(true));
+                CheckStartupNames(dir);
+                CheckUtf8(dir);
                 CheckFailures(Path.Combine(dir, "bad.csv"));
                 CheckStats(Path.Combine(dir, "stats.csv"));
                 CheckPlans(Path.Combine(dir, "event.csv"));
                 CheckColors(Path.Combine(dir, "colors.csv"));
                 CheckMarks(Path.Combine(dir, "marks.csv"));
-                CheckUpdate(Path.Combine(dir, "update.csv"));
+                CheckUpdate(Path.Combine(dir, "update.csv"), new UTF8Encoding(true));
+                CheckUpdate(Path.Combine(dir, "update-no-bom.csv"), new UTF8Encoding(false));
                 CheckTimeline(Path.Combine(dir, "history.csv"));
                 CheckHistoryFailures(Path.Combine(dir, "stale.csv"));
                 Console.WriteLine("All roster tests passed.");
