@@ -23,6 +23,12 @@ namespace Kcs
 
     internal sealed class Roster
     {
+        // Filenames are startup hints only. A POI update can change a file's encoding in place.
+        private static readonly string[] DefaultFiles = {
+            "KanmutsuListGBK.csv", "KanmutsuListUTF8.csv", "KanmutsuListUTF-8.csv", "KanmutsuList.csv"
+        };
+        private static readonly byte[] Utf8Bom = Encoding.UTF8.GetPreamble();
+
         // Keep immutable source coordinates in file order, independent of display sorting.
         private sealed class Row
         {
@@ -37,11 +43,30 @@ namespace Kcs
 
         public string FilePath { get; private set; }
         public string EncodingName { get { return encoding.CodePage == 936 ? "GBK" : "UTF-8"; } }
+        internal string EncodingLabel
+        {
+            get { return encoding.CodePage == 936 ? EncodingName :
+                EncodingName + (HasUtf8Bom ? "（带 BOM）" : "（无 BOM）"); }
+        }
+        private bool HasUtf8Bom { get; set; }
         public List<Ship> Ships { get; private set; }
         internal byte[] Data { get { return saved; } }
         internal string[] Columns { get; private set; }
 
         private Roster() { }
+
+        internal static string FindDefault(string directory)
+        {
+            foreach (string folder in new[] { directory, Path.Combine(directory, "..") })
+            {
+                foreach (string name in DefaultFiles)
+                {
+                    string path = Path.Combine(folder, name);
+                    if (File.Exists(path)) return Path.GetFullPath(path);
+                }
+            }
+            return null;
+        }
 
         public static Roster Load(string path)
         {
@@ -69,10 +94,13 @@ namespace Kcs
         private void Decode()
         {
             // Keep the UTF-8 BOM, if present, as the first character of the template.
+            HasUtf8Bom = saved.Take(Utf8Bom.Length).SequenceEqual(Utf8Bom);
             encoding = new UTF8Encoding(false, true);
             try { source = encoding.GetString(saved); }
-            catch (DecoderFallbackException)
+            catch (DecoderFallbackException utf8Error)
             {
+                if (HasUtf8Bom)
+                    throw new InvalidDataException("名单带有 UTF-8 BOM，但内容含有无效的 UTF-8 字节。请从 POI 重新导出 CSV。", utf8Error);
                 encoding = Encoding.GetEncoding(936, EncoderFallback.ExceptionFallback,
                     DecoderFallback.ExceptionFallback);
                 try { source = encoding.GetString(saved); }
@@ -85,9 +113,22 @@ namespace Kcs
                 throw new InvalidDataException("当前编码无法无损保存名单，请转换为 UTF-8 后重试。");
         }
 
+        // Only accept known POI labels at the expected positions. Preserve the original
+        // header text and delimiters in the source template when writing assignments.
+        private static bool IsRosterHeader(List<string> cells)
+        {
+            if (cells.Count < 8) return false;
+            string id = cells[0].Normalize(NormalizationForm.FormKC).Replace(" ", "");
+            return (id == "舰ID" || id == "艦ID") &&
+                (cells[1] == "舰名" || cells[1] == "艦名") &&
+                (cells[4] == "出击海域" || cells[4] == "出擊海域" || cells[4] == "出撃海域") &&
+                (cells[5] == "舰种" || cells[5] == "艦種") && cells[6] == "速力" &&
+                (cells[7] == "等级" || cells[7] == "等級" || cells[7] == "レベル");
+        }
+
         private void Parse()
         {
-            int pos = source.StartsWith("\uFEFF", StringComparison.Ordinal) ? 1 : 0;
+            int pos = HasUtf8Bom ? 1 : 0;
             int width = 0;
             int aswColumn = -1, luckColumn = -1;
             var ids = new HashSet<int>();
@@ -100,9 +141,9 @@ namespace Kcs
                 {
                     width = cells.Count;
                     Columns = cells.ToArray();
-                    if (width < 8 || cells[0].Replace(" ", "") != "舰ID" || cells[1] != "舰名" ||
-                        cells[4] != "出击海域" || cells[5] != "舰种" || cells[6] != "速力" || cells[7] != "等级")
-                        throw new InvalidDataException("表头不符合 POI 舰娘名单格式，请检查前八列。");
+                    if (!IsRosterHeader(cells))
+                        throw new InvalidDataException("已识别编码为 " + EncodingLabel +
+                            "，但表头与 POI 名单不符。前八列应依次为舰 ID、舰名、假名、舰队、出击海域、舰种、速力、等级。");
                     // POI exports the current totals. Never add the equipment columns a second time.
                     aswColumn = cells.FindIndex(s => s == "对潜" || s == "對潛" || s == "対潜");
                     luckColumn = cells.FindIndex(s => s == "幸运" || s == "幸運" || s == "運");

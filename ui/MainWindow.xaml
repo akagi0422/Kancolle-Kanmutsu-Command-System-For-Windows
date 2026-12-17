@@ -133,7 +133,7 @@
               <TextBlock Text="剩余战力" FontWeight="SemiBold"/>
             </StackPanel>
           </Button>
-          <Button ToolTip="切换到另一份名单，独立管理贴条和历史  (Ctrl+O)" Click="Open">
+          <Button ToolTip="打开 UTF-8 或 GBK 名单，独立管理贴条和历史  (Ctrl+O)" Click="Open">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE8E5;" Margin="0,0,8,0" Visibility="{DynamicResource ToolIcons}"/>
               <TextBlock Text="打开名单"/>
@@ -155,7 +155,14 @@
           </Button>
         </StackPanel>
         <StackPanel>
-          <TextBlock x:Name="Heading" Text="舰队名单" FontSize="25" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+          <Grid HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="Heading" Text="舰队名单" FontSize="25" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+            <Border x:Name="EncodingBadge" Grid.Column="1" Margin="10,2,10,0" Padding="7,3" CornerRadius="5"
+                    Background="{DynamicResource BadgeFill}" VerticalAlignment="Center" Visibility="Collapsed">
+              <TextBlock x:Name="RosterEncoding" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BadgeText}"/>
+            </Border>
+          </Grid>
           <DockPanel Margin="0,3,14,0" LastChildFill="False" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" FontSize="13" Margin="0,0,7,0"/>
             <TextBlock x:Name="FileName" Text="尚未打开名单" MaxWidth="210" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -478,7 +485,7 @@
           </ListBox>
           <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
             <TextBlock Style="{StaticResource Icon}" FontSize="29" Text="&#xE8B7;" Foreground="{DynamicResource FaintText}"/>
-            <TextBlock x:Name="EmptyTitle" Text="打开 POI 名单开始分配" FontWeight="SemiBold" Margin="0,12" TextAlignment="Center"/>
+            <TextBlock x:Name="EmptyTitle" Text="打开 POI 名单开始分配（UTF-8 或 GBK）" FontWeight="SemiBold" Margin="0,12" TextAlignment="Center"/>
             <Button x:Name="EmptyAction" Content="打开名单" Click="EmptyClick" HorizontalAlignment="Center"/>
           </StackPanel>
           <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="17,14">

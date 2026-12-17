@@ -87,7 +87,7 @@ namespace Kcs
         private void ChooseUpdate(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog { Title = "选择另存的 POI 导出名单，预览增量更新",
-                Filter = "POI 名单 (*.csv)|*.csv", InitialDirectory = Path.GetDirectoryName(roster.FilePath) };
+                Filter = RosterFilter, InitialDirectory = Path.GetDirectoryName(roster.FilePath) };
             if (dialog.ShowDialog(this) != true) return;
             try
             {

@@ -12,7 +12,7 @@ namespace Kcs
 {
     public partial class MainWindow : Window
     {
-        private const string DefaultFile = "KanmutsuListGBK.csv";
+        private const string RosterFilter = "POI 名单（UTF-8 或 GBK） (*.csv)|*.csv";
         private const int All = -1;
         private const int Assigned = -2;
         private Roster roster;
@@ -44,10 +44,8 @@ namespace Kcs
             string directory = AppDomain.CurrentDomain.BaseDirectory;
             database = new AbilityStore(Path.Combine(directory, "KCS.Abilities.xml"));
             ReadAbilities();
-            string path = Path.Combine(directory, DefaultFile);
-            if (!File.Exists(path))
-                path = Path.GetFullPath(Path.Combine(directory, "..", DefaultFile));
-            if (File.Exists(path)) LoadFile(path);
+            string path = Roster.FindDefault(directory);
+            if (path != null) LoadFile(path);
         }
 
         private void ResizeLayout(object sender, SizeChangedEventArgs e)
@@ -125,7 +123,10 @@ namespace Kcs
         {
             scope = All;
             FileName.Text = Path.GetFileName(roster.FilePath);
-            FileName.ToolTip = roster.FilePath + "  (" + roster.EncodingName + ")";
+            FileName.ToolTip = roster.FilePath + "\n" + roster.EncodingLabel;
+            RosterEncoding.Text = roster.EncodingName;
+            EncodingBadge.ToolTip = roster.EncodingLabel + "\n编辑贴条时保留原编码和 BOM 状态。";
+            EncodingBadge.Visibility = Visibility.Visible;
             Status.Text = "自动保存已开启";
             SaveState.Visibility = Visibility.Visible;
             StrengthButton.IsEnabled = ExportButton.IsEnabled = ReloadButton.IsEnabled = true;
@@ -397,7 +398,7 @@ namespace Kcs
 
         private void Open(object sender, RoutedEventArgs e)
         {
-            var dialog = new OpenFileDialog { Title = "打开 POI 舰娘名单", Filter = "CSV 名单 (*.csv)|*.csv" };
+            var dialog = new OpenFileDialog { Title = "打开 POI 舰娘名单", Filter = RosterFilter };
             if (roster != null) dialog.InitialDirectory = Path.GetDirectoryName(roster.FilePath);
             if (dialog.ShowDialog(this) == true) LoadFile(dialog.FileName);
         }

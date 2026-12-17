@@ -31,8 +31,10 @@ namespace Kcs
             Totals.Text = "当前 " + current.Ships.Count + " 艘   →   更新后 " + source.Ships.Count + " 艘";
             var planned = current.Ships.Where(s => s.Sea != 0).ToDictionary(s => s.Id, s => s.Sea);
             int inherited = source.Ships.Count(s => s.Sea == 0 && planned.ContainsKey(s.Id));
-            Guide.Text = "匹配 " + update.Matched + " 艘  ·  自动沿用 " + inherited + " 艘预分配  ·  更新后使用 " + source.EncodingName + " 编码";
-            if (update.Matched == 0) Guide.Text = "没有相同的舰 ID。请核对是否导出了同一个账号的完整名单。";
+            string encoding = current.EncodingLabel == source.EncodingLabel ? "编码保持 " + source.EncodingLabel :
+                "编码 " + current.EncodingLabel + " → " + source.EncodingLabel;
+            Guide.Text = (update.Matched == 0 ? "没有相同的舰 ID。请核对是否导出了同一个账号的完整名单。" :
+                "匹配 " + update.Matched + " 艘  ·  自动沿用 " + inherited + " 艘预分配") + "  ·  " + encoding;
             AllChanges.Content = "全部变更  " + update.Rows.Count;
             Conflicts.Content = "贴条冲突  " + update.Conflicts;
             Changed.Content = "更新  " + update.Changed;

@@ -4,9 +4,11 @@ Double-click **`build\KCS.UI.exe`** to open the Chinese desktop interface. On Wi
 
 ![Fleet roster and event tags](preview.png)
 
+[Example roster with the UTF-8 encoding badge](utf8-preview.png)
+
 ## Using the roster
 
-1. KCS looks for `KanmutsuListGBK.csv` beside the executable, then in its parent folder. **打开名单** (Ctrl+O) opens another POI roster for this session. Hover over the filename to see the path and encoding.
+1. **打开名单** (Ctrl+O) opens any POI CSV by name. KCS detects UTF-8 with or without a BOM and GBK from the contents. The badge beside the heading shows the encoding. Hover over the filename to check the full path and BOM status. At startup KCS searches beside the executable first, then in its parent folder. Within each folder it checks `KanmutsuListGBK.csv`, `KanmutsuListUTF8.csv`, `KanmutsuListUTF-8.csv` and `KanmutsuList.csv` in that order.
 2. Click **设置** next to the event name to change its name, tag count, labels and colors. An imported roster initially has one tag per number through the highest assigned number, including gaps. A roster with no assignments starts with one tag. Move or release ships before reducing the count below their tag number.
 3. The list defaults to ascending ship name, with higher levels first for ships sharing a name. Use the sidebar to show all ships, assigned ships, unassigned ships or a single tag. Press Ctrl+F to search. Click column headings to sort.
 4. Click rows to toggle selection. The header checkbox selects all matching rows, including those below the viewport. Changing the search or filters clears selection. Choose a destination at the bottom and click **分配贴条** to assign the selected ships. **取消派遣** releases them. **重置全部分配** clears all assignments, including ships hidden by filters.
@@ -57,7 +59,7 @@ Use **深色模式** above **重置全部分配** on the sidebar. The switch upd
 2. With the current roster open, click **POI 更新** and select the new export. **打开名单** switches to a different roster with its own settings and history.
 3. Review the preview. Matching uses the unique POI ship instance ID, so level changes, remodels, duplicate names and row order do not affect identity. The preview groups changes by conflict, update, addition and disappearance. A remodel can also have a tag conflict.
 4. Resolve conflicts individually or in bulk. If any ships disappeared, review **消失** and check the acknowledgement before continuing. Close the window to cancel without writing any changes.
-5. Click **确认更新**. KCS merges the new data into the current filename, using the export's column layout, row order, encoding and quoting. The source export remains unchanged. One undo restores the entire previous roster and its settings.
+5. Check the encoding change shown in the preview and click **确认更新**. KCS merges the new data into the current filename, using the export's column layout, row order, encoding, BOM choice and quoting. The source export remains unchanged. One undo restores the previous roster, encoding and settings.
 
 | Current tag | POI tag | Result |
 | --- | --- | --- |
@@ -221,7 +223,7 @@ The executable embeds `Pinyin.txt`, generated offline with the Windows ICU Tradi
 - Each roster's compressed `<roster>.kcs.history` file stores the timeline, undo position and named archives. It is created on the first change or manual archive. Back up the CSV, `.kcs.xml` and `.kcs.history` together. If you rename the CSV, keep the two sidecar filenames in sync. History can contain older notes and roster data.
 - Use one editor at a time. KCS checks the roster, settings and history before writing. Press F5 to reload external edits. When existing history differs from the open files, it shows an **外部更改** entry. Undoing or redoing this entry replaces the full roster and settings after confirmation.
 - Saving event settings, marks or notes creates `<roster>.kcs.xml` next to the CSV. The GUI stores the event name, tag labels, custom colors, empty tags and ship marks in this file. Marks use the POI ship instance ID, so two copies of the same ship can have different notes. Keep this file with the corresponding roster when moving or backing it up. Avoid sharing it between accounts, as their IDs can overlap. The console ignores it.
-- The console expects the original GBK POI format and fixed filename. The GUI also accepts UTF-8, quoted fields and empty cells. It validates the Chinese POI headers for ID, name, area, type, speed and level, requires unique positive IDs, and supports areas 1–998 with 0 for unassigned.
+- The console expects the original GBK POI format and fixed filename. The GUI also accepts UTF-8, quoted fields and empty cells. Assignment edits preserve encoding and BOM status. The reader checks the positions of the ID, name, area, type, speed and level columns, accepting Simplified Chinese and common Traditional Chinese and Japanese header variants. IDs must be unique positive integers. Areas are numbered 1–998, with 0 for unassigned.
 
 ## Build and test
 
