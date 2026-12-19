@@ -34,3 +34,7 @@ C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-F
 C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\AbilityEditWindow.g.cs
 C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\AbilityReviewWindow.g.cs
 C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\stage\KCS.UI.exe
+C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\TrainingWindow.baml
+C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\GoalWindow.baml
+C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\TrainingWindow.g.cs
+C:\Users\LYF\Documents\ChatGPT\rational curve\Kancolle-Kanmutsu-Command-System-For-Windows-main\ui\obj\Release\GoalWindow.g.cs
