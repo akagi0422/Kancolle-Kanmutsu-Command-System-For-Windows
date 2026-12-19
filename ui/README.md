@@ -76,7 +76,7 @@ New IDs inherit the POI data. Favorites, reservations, notes and event labels st
 
 Click **历史记录** to the left of **剩余战力**. Use **Ctrl+Z** to undo and **Ctrl+Y** to redo. Text boxes keep their own editing shortcuts. The history includes assignments, releases, resets, marks, notes, event settings, POI updates and archive restores. Undo and redo remain available after restarting. A new edit clears pending redo steps.
 
-- **创建存档** saves the current roster, event settings, tags, marks and notes under the name you enter. Archives are independent of the undo position. **恢复** loads that entire snapshot as a new undoable operation.
+- **创建存档** saves the current roster, event settings, tags, marks and notes under the name you enter. Archives are independent of the undo position. **恢复** restores the roster and activity as a new undoable operation while retaining the current training settings.
 - **Delete a step** with its trash button. Removing an applied step reverses its effect and reapplies later edits by ship ID and changed field. A later full archive restore or external replacement still takes precedence. Removing a pending redo step leaves the current roster alone.
 - **Delete an archive** with its own trash button. The current roster and other archives are unaffected. Deletions require confirmation and cannot be undone. Create a named archive first if you may need the current version.
 
@@ -97,6 +97,15 @@ Select multiple rows and click **标记** at the bottom to edit them together. A
 Use **舰娘标记** to filter by favorite, reserved, has notes, unreserved or any mark. The search box also matches note text and pinyin. Assigning, releasing or resetting assignments preserves the marks and notes.
 
 ![Marks on a sample roster](marks-preview.png)
+
+## Fleet training
+
+Open **舰队培养** above **适性管理**. On first use, including upgrades from a compatibility-only database, choose **检查游戏更新** or **导入 Start2.json** and apply the preview. Training data shares the game database and version history. It is downloaded on request or imported locally and stays available offline.
+
+- **舰娘图鉴** groups forms along remodel routes, including name changes, class changes and cycles. Counts reflect the current CSV. Ignoring an unowned ship hides it from the default list without changing completion. Duplicate counts distinguish families from extra copies.
+- **改装一览** shows routes, directional costs, equipment eligibility and base stats. Resolve ambiguous forms manually for each POI instance. Reconfirm after any change the CSV cannot distinguish. The sidebar count excludes held forms and untargeted reversible conversions.
+- **培养计划** tracks a level or a remodel with an optional higher target level, priority and note per POI ID. Imports move finished goals to **已完成**. Missing ships remain listed separately. Changes are undoable and stored in the roster's XML sidecar.
+- **资源统计** totals remaining planned steps or just the next step for ships in the sidebar count. Only Start2 costs are available. Level eligibility does not guarantee sufficient materials. The training window exports a separate four-sheet workbook.
 
 ## Managing form compatibility
 
@@ -241,6 +250,8 @@ The standalone check starts the app in a fresh directory containing only the EXE
 The GUI build writes `build\KCS.UI.exe` independently of the C Makefile. Data tests use temporary fixtures and copies. They cover ID-based imports, GBK and UTF-8 round trips, conflict decisions, returning IDs, selective history removal, branches, archive restores, concurrent edits and failed-write rollback.
 
 Use `.\ui\tests\test-ui.cmd --benchmark` to time combined filter changes and favorite saves on a fresh copy of the roster. After warm-up, the script reports the median of 101 filter changes and 31 favorite changes. Use the same roster and machine for comparisons. The timings exclude screenshot rendering.
+
+Run `.\ui\tests\test-ui.cmd --training C:\data\Start2.json` with a complete local master file. An optional third argument supplies a PNG path for layout previews. The test uses a temporary app directory, a roster copy and a small synthetic POI fleet.
 
 The desktop app saves the roster and event settings through `FleetHistory`. Only the roster tests compile `tests\LegacyRoster.cs`, which contains the older direct-write and CSV report routines used for compatibility checks.
 

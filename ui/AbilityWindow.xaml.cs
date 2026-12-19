@@ -10,6 +10,38 @@ using Microsoft.Win32;
 
 namespace Kcs
 {
+    internal static class GameCheck
+    {
+        internal static void Run(Window owner, FrameworkElement Body, TextBlock Notice, FrameworkElement Busy,
+            string file, Func<string, GameUpdate> PrepareGame, Func<GameUpdate,string,AbilityReviewWindow> ReviewGame)
+        {
+            if (!Body.IsEnabled) return;
+            Body.IsEnabled = false;
+            if (Busy != null) Busy.Visibility = Visibility.Visible;
+            Notice.Text = file == null ? "正在从 KCWiki 获取 Start2 数据，请稍候…" : "正在读取本地 Start2 数据…";
+            var worker = new BackgroundWorker();
+            worker.DoWork += (s, e) => e.Result = PrepareGame(file);
+            worker.RunWorkerCompleted += (s, e) => {
+                worker.Dispose();
+                if (!owner.IsLoaded) return;
+                Body.IsEnabled = true;
+                if (Busy != null) Busy.Visibility = Visibility.Collapsed;
+                if (e.Error != null)
+                {
+                    Notice.Text = "检查失败，本地资料保持不变。";
+                    string help = file == null ? "无法完成在线检查。可稍后重试或导入本地 Start2.json。" : "无法导入 Start2 文件。";
+                    owner.Warn("游戏资料未更新", help + "\n\n" + e.Error.Message);
+                    return;
+                }
+                var update = (GameUpdate)e.Result;
+                Notice.Text = DateTime.Now.ToString("HH:mm") + (file == null ? "  已检查 KCWiki" : "  已读取本地 Start2") +
+                    (update.Changes.Count == 0 ? "，游戏资料没有变化。" : "，尚未应用变更。");
+                ReviewGame(update, file).ShowFor(owner);
+            };
+            worker.RunWorkerAsync();
+        }
+    }
+
     public partial class AbilityWindow : Window
     {
         private readonly AbilityStore store;
@@ -209,30 +241,7 @@ namespace Kcs
 
         private void CheckGame(string file)
         {
-            if (!Body.IsEnabled) return;
-            Body.IsEnabled = false;
-            Busy.Visibility = Visibility.Visible;
-            Notice.Text = file == null ? "正在从 KCWiki 获取 Start2 数据，请稍候…" : "正在读取本地 Start2 数据…";
-            var worker = new BackgroundWorker();
-            worker.DoWork += (s, e) => e.Result = PrepareGame(file);
-            worker.RunWorkerCompleted += (s, e) => {
-                worker.Dispose();
-                if (!IsLoaded) return;
-                Body.IsEnabled = true;
-                Busy.Visibility = Visibility.Collapsed;
-                if (e.Error != null)
-                {
-                    Notice.Text = "检查失败，适性库保持不变。";
-                    string help = file == null ? "无法完成在线检查。可稍后重试或导入本地 Start2.json。" : "无法导入 Start2 文件。";
-                    this.Warn("游戏资料未更新", help + "\n\n" + e.Error.Message);
-                    return;
-                }
-                var update = (GameUpdate)e.Result;
-                Notice.Text = DateTime.Now.ToString("HH:mm") + (file == null ? "  已检查 KCWiki" : "  已读取本地 Start2") +
-                    (update.Changes.Count == 0 ? "，游戏资料没有变化。" : "，尚未应用变更。");
-                ReviewGame(update, file).ShowFor(this);
-            };
-            worker.RunWorkerAsync();
+            GameCheck.Run(this, Body, Notice, Busy, file, PrepareGame, ReviewGame);
         }
 
         private void ReviewVersions(object sender, RoutedEventArgs e)

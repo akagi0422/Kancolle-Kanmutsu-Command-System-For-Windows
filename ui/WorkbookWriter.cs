@@ -238,7 +238,7 @@ namespace Kcs
         {
             var c = new XElement(S + "c", new XAttribute("r", address), new XAttribute("s", Style(item, stripe)));
             if (item.Value == null) return c;
-            if (item.Value is int || item.Value is double)
+            if (item.Value is int || item.Value is long || item.Value is double)
             {
                 if (item.Formula != null) c.Add(new XElement(S + "f", item.Formula));
                 c.Add(new XElement(S + "v", item.Value));

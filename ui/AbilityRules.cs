@@ -145,6 +145,15 @@ namespace Kcs
             return Baseline(form).Overlay(Patch(form.Key));
         }
 
+        // A confirmed individual form can refine a shared name (e.g. 宗谷).
+        internal FormRule EffectiveFor(GameShip ship)
+        {
+            var rule = ship.Form.Overlay(Patch(ship.Form.Key));
+            if (ship.Label == ship.Form.Name) return rule;
+            var alias = new FormRule(ship.Label, rule.Type, rule.Values, rule.Kana);
+            return alias.Overlay(Patch(alias.Key));
+        }
+
         internal int OverwrittenBy(AbilityRules next)
         {
             return Custom.Values.Sum(rule => {

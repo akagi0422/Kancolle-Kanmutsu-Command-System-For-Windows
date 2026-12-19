@@ -161,8 +161,13 @@ namespace Kcs
                 new Area(i + 1, name, counts[i + 1].Count(), color: plan.ColorFor(i + 1))).ToArray();
             // Reuse computed equipment and combat values across note, label and mark edits.
             var previous = rows;
+            training = database.Current.Game.Training == null ? null : new TrainingFleet(roster, plan, database.Current);
+            var confirmed = training == null ? new Dictionary<int,GameShip>() : training.Ships
+                .Where(t => t.Form != null && (t.Candidates.Count > 1 || t.Form.Label != t.Form.Form.Name))
+                .ToDictionary(t => t.Id, t => t.Form);
             rows = roster.Ships.Select((s, i) => new FleetRow(s, s.Sea == 0 ? unassigned : areas[s.Sea - 1],
-                plan.MarkFor(s.Id), database.Current, previous != null && i < previous.Count ? previous[i] : null)).ToList();
+                plan.MarkFor(s.Id), database.Current, previous != null && i < previous.Count ? previous[i] : null,
+                confirmed.ContainsKey(s.Id) ? confirmed[s.Id] : null)).ToList();
             capabilities.Describe(database.Current);
             AswThresholds.Text = database.Current.AswHint;
             AswFilter.IsEnabled = rows.Any(r => r.Skills.AswKnown);

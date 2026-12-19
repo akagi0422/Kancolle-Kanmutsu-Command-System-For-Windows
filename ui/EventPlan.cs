@@ -67,6 +67,7 @@ namespace Kcs
         private readonly Dictionary<int, string> colors = new Dictionary<int, string>();
         // Retain the planned tag for an ID missing from a later POI export.
         internal readonly Dictionary<int, int> Absent = new Dictionary<int, int>();
+        internal TrainingState Training = new TrainingState();
         private byte[] snapshot;
         private int savedLabels = 1;
         internal byte[] Data { get { return snapshot; } }
@@ -114,6 +115,7 @@ namespace Kcs
                 if (pair.Key <= next.Labels.Count) next.colors.Add(pair.Key, pair.Value);
             foreach (var pair in marks) next.marks.Add(pair.Key, pair.Value);
             foreach (var pair in Absent) next.Absent.Add(pair.Key, pair.Value);
+            next.Training = Training.Copy();
             return next;
         }
 
@@ -166,6 +168,8 @@ namespace Kcs
                 var plan = new EventPlan((string)root.Attribute("name"),
                     root.Elements("label").Select(x => x.Value));
                 plan.snapshot = data;
+                if (root.Elements("training").Skip(1).Any()) throw new InvalidDataException("舰队培养记录重复。");
+                plan.Training.Read(root.Element("training"));
                 plan.savedLabels = plan.Labels.Count;
                 int index = 0;
                 foreach (var label in root.Elements("label"))
@@ -232,6 +236,7 @@ namespace Kcs
             }
             foreach (var pair in Absent.OrderBy(p => p.Key))
                 root.Add(new XElement("absent", new XAttribute("id", pair.Key), new XAttribute("sea", pair.Value)));
+            if (!Training.Empty) root.Add(Training.Write());
             using (var stream = new MemoryStream())
             {
                 root.Save(stream);

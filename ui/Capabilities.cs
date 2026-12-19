@@ -80,10 +80,13 @@ namespace Kcs
             return "";
         }
 
-        public Capabilities(Ship ship, AbilityRules rules)
+        internal readonly GameShip Confirmed;
+
+        public Capabilities(Ship ship, AbilityRules rules, GameShip confirmed)
         {
             Rules = rules;
-            Form = rules.Effective(new FormRule(ship.Name, ship.Type));
+            Confirmed = confirmed;
+            Form = confirmed == null ? rules.Effective(new FormRule(ship.Name, ship.Type)) : rules.EffectiveFor(confirmed);
             int threshold = Form.TypeKey == "海防舰" ? rules.Escort : rules.Other;
             bool? specialAsw = Form.Values[5];
             AswKnown = specialAsw.HasValue || ship.Asw.HasValue;

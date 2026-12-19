@@ -15,6 +15,8 @@ namespace Kcs
 
         internal GameUpdate(AbilityRules current, GameCatalog incoming)
         {
+            if (current.Game.Training != null && incoming.Training == null)
+                throw new System.IO.InvalidDataException("文件缺少改装资料。请导入完整的 Start2.json。");
             Original = current;
             Received = incoming.Ships.Count;
             var missing = current.Game.Ships.Values.Where(s => !incoming.Ships.ContainsKey(s.Id)).ToList();
@@ -23,7 +25,9 @@ namespace Kcs
                 Missing.Add(new AbilityChange(ship.Form.Name + "  /  " + ship.Form.Type, "Start2 #" + ship.Id,
                     "本次未提供，沿用原资料", "沿用"));
             Keep = current.Copy();
-            Keep.Game = Retained == 0 ? incoming : new GameCatalog(incoming.Ships.Values.Concat(missing));
+            // Build new nodes so a preview can never relink the installed version's routes.
+            Keep.Game = Retained == 0 ? incoming : new GameCatalog(incoming.Ships.Values.Concat(missing)
+                .Select(f => new GameShip(f.Id, f.Form, f.Notes, f.Info)));
 
             // Follow an unambiguous rename by master ID without deleting any rule for old POI names.
             foreach (var ship in incoming.Ships.Values)
@@ -79,6 +83,7 @@ namespace Kcs
 
         internal static IEnumerable<AbilityChange> Compare(GameCatalog before, GameCatalog after)
         {
+            foreach (var item in CompareTraining(before, after)) yield return item;
             // Adding the master-ID index itself is meaningful even if all built-in flags match.
             bool install = before.Ships.Count == 0 || after.Ships.Count == 0;
             if (install && before.Ships.Count != after.Ships.Count)
@@ -92,6 +97,9 @@ namespace Kcs
                 string title = form.Name + "  /  " + form.Type;
                 if (a == null || b == null)
                 {
+                    // Full catalogs report additions once, by master ID and ship line.
+                    if (a == null && before.Training != null && after.Training != null &&
+                        after.Ships.Values.Any(s => s.Form.Key == key && !before.Ships.ContainsKey(s.Id))) continue;
                     yield return new AbilityChange(title, Summary(a, before), Summary(b, after),
                         a == null ? "新增" : "移除");
                     continue;
@@ -121,6 +129,44 @@ namespace Kcs
                 if (left.Count > 0)
                     yield return new AbilityChange(title, String.Join("，", left), String.Join("，", right),
                         left.Count == metadata ? "资料" : "适性");
+            }
+        }
+
+        private static string Route(GameShip f)
+        {
+            return f.Next == null ? "最终形态" : "Lv." + f.Info.Level + " → " + f.Next.Label + " #" + f.Next.Id;
+        }
+
+        private static IEnumerable<AbilityChange> CompareTraining(GameCatalog before, GameCatalog after)
+        {
+            if (before.Training == null || after.Training == null)
+            {
+                if (before.Training != after.Training)
+                    yield return new AbilityChange("舰队培养资料",
+                        before.Training == null ? "未安装" : before.Training.Lines.Count + " 名舰娘",
+                        after.Training == null ? "未安装" : after.Training.Lines.Count + " 名舰娘", "改装");
+                yield break;
+            }
+            foreach (var f in after.Ships.Values)
+            {
+                if (f.Info == null) continue;
+                GameShip old;
+                string title = f.Label + "  #" + f.Id;
+                if (!before.Ships.TryGetValue(f.Id, out old) || old.Info == null)
+                {
+                    bool isNew = !f.Line.Forms.Any(x => before.Ships.ContainsKey(x.Id)) && f.Line.First == f;
+                    yield return new AbilityChange(title, "未收录", f.Form.Type + "  " + Route(f) + "  " + f.Info.Expense,
+                        isNew ? "新舰" : "新形态");
+                    continue;
+                }
+                if (old.Form.Type != f.Form.Type)
+                    yield return new AbilityChange(title, old.Form.Type, f.Form.Type, "舰种");
+                if (old.Info.Profile != f.Info.Profile)
+                    yield return new AbilityChange(title, old.Info.Profile, f.Info.Profile, "属性");
+                if (Route(old) != Route(f))
+                    yield return new AbilityChange(title, Route(old), Route(f), "改装");
+                if (!old.Info.Cost.SequenceEqual(f.Info.Cost))
+                    yield return new AbilityChange(title, old.Info.Expense, f.Info.Expense, "资源");
             }
         }
 

@@ -60,14 +60,14 @@ namespace Kcs
         }
         private readonly string noteKey;
 
-        public FleetRow(Ship ship, Area tag, ShipMark mark, AbilityRules rules, FleetRow prior)
+        public FleetRow(Ship ship, Area tag, ShipMark mark, AbilityRules rules, FleetRow prior, GameShip confirmed)
         {
             Ship = ship;
             Tag = tag;
             Mark = mark;
             noteKey = PinyinQuery.Fold(mark.Note);
-            Skills = prior != null && prior.Ship == ship && prior.Skills.Rules == rules ?
-                prior.Skills : new Capabilities(ship, rules);
+            Skills = prior != null && prior.Ship == ship && prior.Skills.Rules == rules && prior.Skills.Confirmed == confirmed ?
+                prior.Skills : new Capabilities(ship, rules, confirmed);
             Ability = Landing.From(Skills.Form.Values[0], Skills.Form.Values[1]);
             TypeRank = ShipCategory.RankKey(Skills.Form.TypeKey);
             Code = ShipCategory.CodeFor(TypeRank);

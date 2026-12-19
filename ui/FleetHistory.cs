@@ -34,6 +34,14 @@ namespace Kcs
 
         internal bool SameAs(FleetSnapshot other) { return Same(Csv, other.Csv) && Same(Xml, other.Xml); }
 
+        internal FleetSnapshot WithTraining(TrainingState current)
+        {
+            var saved = EventPlan.FromBytes(Xml, 0);
+            var draft = saved.Copy();
+            draft.Training = current.Copy();
+            return new FleetSnapshot(Csv, draft.SerializeUnlessUnchanged(saved));
+        }
+
         internal void Read(string path, out Roster roster, out EventPlan plan, Roster reuse = null)
         {
             roster = reuse != null && Same(reuse.Data, Csv) ? reuse : Roster.FromBytes(path, Csv);
@@ -41,7 +49,7 @@ namespace Kcs
         }
     }
 
-    internal enum EditKind { Assign, Reset, Marks, Settings, Import, Restore, External, Archive }
+    internal enum EditKind { Assign, Reset, Marks, Settings, Import, Restore, External, Archive, Training }
 
     internal sealed class HistoryEntry
     {
@@ -68,7 +76,7 @@ namespace Kcs
         // edit's original ID/field differences against its new predecessor.
         internal HistoryEntry Replay(string path, FleetSnapshot before, FleetSnapshot prior)
         {
-            if (prior.SameAs(before) || Kind == EditKind.Restore || Kind == EditKind.External) return this;
+            if (prior.SameAs(before) || Kind == EditKind.External) return this;
             Roster oldRoster, edited, current;
             EventPlan oldPlan, after, plan;
             before.Read(path, out oldRoster, out oldPlan);
@@ -78,7 +86,17 @@ namespace Kcs
             switch (Kind)
             {
                 case EditKind.Import:
-                    next = RosterUpdate.Merge(current, plan, edited, Follow);
+                    var changes = plan.Training.Copy();
+                    changes.Replay(oldPlan.Training, after.Training);
+                    next = RosterUpdate.Merge(current, plan, edited, Follow).WithTraining(changes);
+                    break;
+                case EditKind.Training:
+                    var training = plan.Copy();
+                    training.Training.Replay(oldPlan.Training, after.Training);
+                    next = new FleetSnapshot(prior.Csv, training.SerializeUnlessUnchanged(plan));
+                    break;
+                case EditKind.Restore:
+                    next = State.WithTraining(plan.Training);
                     break;
                 case EditKind.Assign:
                 case EditKind.Reset:
@@ -231,7 +249,8 @@ namespace Kcs
         internal bool Restore(HistoryEntry archive)
         {
             if (!Archives.Contains(archive)) throw new InvalidOperationException("找不到此存档。");
-            return Record(EditKind.Restore, "恢复活动存档", archive.Name + "  ·  " + archive.When, archive.State);
+            return Record(EditKind.Restore, "恢复活动存档", archive.Name + "  ·  " + archive.When,
+                archive.State.WithTraining(LivePlan.Training));
         }
 
         internal void Delete(HistoryEntry entry)

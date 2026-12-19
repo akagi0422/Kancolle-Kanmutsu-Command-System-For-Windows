@@ -73,6 +73,7 @@ namespace Kcs
             return new UpdateWindow(update, roster, pending, () => {
                 Dictionary<int, int> follow;
                 var result = update.Result(out follow);
+                result = TrainingFleet.Reconcile(result, update.Incoming, plan, database.Current);
                 int usePoi = update.Rows.Count(r => r.Conflict && r.Choice == 1);
                 string detail = update.Summary + (update.Conflicts == 0 ? "" : "，其中采用 POI " + usePoi + " 艘");
                 if (history.Record(EditKind.Import, "POI 增量更新", detail, result, follow))

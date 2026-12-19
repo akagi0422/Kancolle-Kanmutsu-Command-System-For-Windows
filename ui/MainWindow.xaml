@@ -75,6 +75,14 @@
       </ListBox>
       <Border Grid.Row="4" Margin="17,7,17,0" BorderBrush="#334B6C" BorderThickness="0,1,0,0" Padding="0,9,0,11">
         <StackPanel>
+        <Button x:Name="TrainingButton" Style="{StaticResource Flat}" Foreground="#D7E7FF" Click="ManageTraining"
+                Height="32" HorizontalContentAlignment="Stretch" ToolTip="舰娘图鉴、改装一览、培养计划与资源统计">
+          <DockPanel VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BE;" Margin="4,0,13,0"/>
+            <TextBlock x:Name="TrainingCount" DockPanel.Dock="Right" FontSize="12" Foreground="#FFD68B" VerticalAlignment="Center"/>
+            <TextBlock Text="舰队培养"/>
+          </DockPanel>
+        </Button>
         <Button x:Name="AbilitiesButton" Style="{StaticResource Flat}" Foreground="#D7E7FF" Click="ManageAbilities"
                 Height="32" HorizontalContentAlignment="Stretch" ToolTip="编辑适性、全局阈值和数据库版本">
           <DockPanel VerticalAlignment="Center">

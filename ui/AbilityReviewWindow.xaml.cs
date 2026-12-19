@@ -42,7 +42,8 @@ namespace Kcs
                 conflicts = game.Conflicts;
                 Policy.ItemsSource = new[] { "保留全部自定义（推荐）", "覆盖冲突项并跟随游戏" };
                 Policy.IsEnabled = conflicts > 0;
-                ShowOnly.ItemsSource = new[] { "全部差异", "仅自定义冲突", "仅新增形态", "仅适性变化", "仅本次缺失" };
+                ShowOnly.ItemsSource = new[] { "全部差异", "仅自定义冲突", "仅新增形态", "仅适性变化", "仅本次缺失",
+                    "新舰娘", "改装路线及等级", "改装资源", "舰种与属性" };
                 ShowOnly.SelectedIndex = 0;
                 Policy.SelectedIndex = 0;
             }
@@ -74,12 +75,14 @@ namespace Kcs
                 bool replace = Policy.SelectedIndex == 1;
                 candidate = replace ? game.Replace : game.Keep;
                 hasChanges = game.Changes.Count != 0 || (replace && conflicts != 0);
-                Guide.Text = "读取 " + game.Received + " 条舰娘记录，新增形态 " + game.Changes.Count(c => c.Kind == "新增") +
+                Guide.Text = "读取 " + game.Received + " 条舰娘记录，新增形态 " + game.Changes.Count(c => c.Kind == "新增" || c.Kind == "新形态") +
                     " 种，适性变化 " + game.Changes.Count(c => c.Kind == "适性") + " 种，自定义冲突 " + conflicts + " 项。" +
                     (game.Retained == 0 ? "" : "缺少的 " + game.Retained + " 条记录沿用上次资料。") +
                     (game.Migrated == 0 ? "" : "按编号保留 " + game.Migrated + " 种更名形态的规则。") +
-                    "\n" + (conflicts == 0 ? "下表比较默认规则。" : "冲突行显示自定义值，其余行比较默认规则。") +
-                    "先制对潜、全局阈值及 POI 名单保持不变。";
+                    "\n" + (candidate.Game.Training == null ? "缺少培养资料，请导入完整 Start2。" :
+                    game.Original.Game.Training == null ? "首次安装舰队培养资料。" :
+                    "新舰娘 " + game.Changes.Count(c => c.Kind == "新舰") + " 名，改装与资源变化 " +
+                    game.Changes.Count(c => c.Kind == "改装" || c.Kind == "资源") + " 项。") + "POI 名单保持不变。";
                 Summary.Text = replace ? "将清除冲突项的自定义设置，后续随游戏更新。" :
                     (game.Changes.Count == 0 ? "游戏资料没有变化。" : "更新前自动保留当前版本。") + "全部自定义规则继续生效。";
                 ApplyButton.Content = replace ? "更新并覆盖" : "应用更新";
@@ -145,8 +148,9 @@ namespace Kcs
             IEnumerable<AbilityChange> rows = game.Protected.Concat(game.Changes).Concat(game.Missing);
             if (index > 0)
             {
-                string kind = index == 1 ? "冲突" : index == 2 ? "新增" : index == 3 ? "适性" : "沿用";
-                rows = rows.Where(c => c.Kind == kind);
+                string kind = new[] { "", "冲突", "新增", "适性", "沿用", "新舰", "改装", "资源", "舰种" }[index];
+                rows = rows.Where(c => c.Kind == kind || (index == 8 && c.Kind == "属性") ||
+                    (index == 2 && c.Kind == "新形态"));
             }
             Empty.Text = index > 0 ? "此类别没有差异" : "游戏资料已一致，无需更新";
             Display(rows.ToList());

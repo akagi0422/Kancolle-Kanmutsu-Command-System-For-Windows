@@ -29,6 +29,8 @@
     <Page Include="EventWindow.xaml" />
     <Page Include="ColorWindow.xaml" />
     <Page Include="AbilityWindow.xaml" />
+    <Page Include="TrainingWindow.xaml" />
+    <Page Include="GoalWindow.xaml" />
     <Page Include="AbilityEditWindow.xaml" />
     <Page Include="AbilityReviewWindow.xaml" />
     <Page Include="MarkWindow.xaml" />
@@ -68,6 +70,12 @@
     <Compile Include="Start2Reader.cs" />
     <Compile Include="GameCatalog.cs" />
     <Compile Include="GameUpdate.cs" />
+    <Compile Include="Remodel.cs" />
+    <Compile Include="TrainingState.cs" />
+    <Compile Include="TrainingFleet.cs" />
+    <Compile Include="TrainingWorkbook.cs" />
+    <Compile Include="TrainingWindow.xaml.cs" />
+    <Compile Include="GoalWindow.xaml.cs" />
     <Compile Include="AbilityManagement.cs" />
     <Compile Include="AbilityWindow.xaml.cs" />
     <Compile Include="AbilityEditWindow.xaml.cs" />

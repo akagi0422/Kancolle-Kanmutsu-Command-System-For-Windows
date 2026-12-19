@@ -12,8 +12,28 @@ namespace Kcs
         internal readonly int Id;
         internal readonly FormRule Form;
         internal readonly string[] Notes;
+        internal readonly Remodel Info;
+        internal GameShip Next;
+        internal ShipLine Line;
+        internal string Label
+        {
+            get
+            {
+                if (Form.Name != "宗谷") return Form.Name;
+                return Id == 699 ? "宗谷(特務艦)" : Id == 645 ? "宗谷(灯台補給船)" :
+                    Id == 650 ? "宗谷(南極観測船)" : Form.Name;
+            }
+        }
 
-        internal GameShip(int id, FormRule form, string[] notes)
+        internal List<GameShip> Trail()
+        {
+            var seen = new HashSet<int>();
+            var result = new List<GameShip>();
+            for (var f = this; f != null && seen.Add(f.Id); f = f.Next) result.Add(f);
+            return result;
+        }
+
+        internal GameShip(int id, FormRule form, string[] notes, Remodel info = null)
         {
             form.Validate();
             if (id <= 0 || form.Incomplete || form.Values[5].HasValue ||
@@ -23,6 +43,7 @@ namespace Kcs
             Id = id;
             Form = form;
             Notes = notes;
+            Info = info;
         }
 
         internal XElement Write()
@@ -32,6 +53,7 @@ namespace Kcs
                 new XAttribute("fit", String.Concat(Form.Values.Take(5).Select(v => v == true ? "1" : "0"))));
             for (int i = 0; i < 5; i++)
                 if (Notes[i] != "") item.Add(new XAttribute(FormRule.Fields[i], Notes[i]));
+            if (Info != null) Info.Write(item);
             return item;
         }
 
@@ -46,13 +68,14 @@ namespace Kcs
             var form = new FormRule((string)item.Attribute("name"), (string)item.Attribute("type"),
                 values, (string)item.Attribute("kana"));
             return new GameShip((int?)item.Attribute("id") ?? 0, form,
-                FormRule.Fields.Take(5).Select(f => (string)item.Attribute(f) ?? "").ToArray());
+                FormRule.Fields.Take(5).Select(f => (string)item.Attribute(f) ?? "").ToArray(), Remodel.Read(item));
         }
     }
 
     internal sealed class GameCatalog
     {
         internal static readonly GameCatalog Empty = new GameCatalog(new GameShip[0]);
+        internal readonly RemodelIndex Training;
         internal readonly Dictionary<int, GameShip> Ships = new Dictionary<int, GameShip>();
         internal readonly Dictionary<string, FormRule> Forms = new Dictionary<string, FormRule>();
         private readonly Dictionary<string, string[]> notes = new Dictionary<string, string[]>();
@@ -65,6 +88,9 @@ namespace Kcs
                 if (Ships.ContainsKey(ship.Id)) throw new InvalidDataException("Start2 舰娘编号重复 #" + ship.Id);
                 Ships.Add(ship.Id, ship);
             }
+            // A retained, ability-only legacy record must not prevent installation of the new catalog.
+            var known = Ships.Values.Where(s => s.Info != null).ToDictionary(s => s.Id);
+            if (known.Count > 0) Training = new RemodelIndex(known);
             foreach (var group in Ships.Values.OrderBy(s => s.Id).GroupBy(s => s.Form.Key))
             {
                 var first = group.First();

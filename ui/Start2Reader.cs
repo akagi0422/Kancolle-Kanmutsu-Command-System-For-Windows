@@ -92,6 +92,19 @@ namespace Kcs
         private GameCatalog Parse(Map root)
         {
             var ships = new List<GameShip>();
+            // Older ability-only fixtures have no upgrade table. Never infer missing resources from them.
+            var upgrades = new Dictionary<int, Map>();
+            bool training = root.ContainsKey("api_mst_shipupgrade");
+            if (training)
+                foreach (var value in ArrayOf(root, "api_mst_shipupgrade"))
+                {
+                    var u = value as Map;
+                    if (u == null || !u.ContainsKey("api_current_ship_id")) throw Invalid("api_mst_shipupgrade");
+                    int from = Number(u["api_current_ship_id"]);
+                    if (from == 0) continue;
+                    if (from < 0 || upgrades.ContainsKey(from)) throw Invalid("改装来源 #" + from);
+                    upgrades.Add(from, u);
+                }
             foreach (var entry in Index(root, "api_mst_ship"))
             {
                 int id = entry.Key;
@@ -125,8 +138,30 @@ namespace Kcs
                     values[i] = allowed;
                 }
                 var form = new FormRule(name, Text(type, "api_name"), values, kana);
-                ships.Add(new GameShip(id, form, notes));
+                Remodel info = null;
+                if (training)
+                {
+                    int target;
+                    if (!row.ContainsKey("api_aftershipid") || !Int32.TryParse(Convert.ToString(row["api_aftershipid"]), out target))
+                        throw Invalid("api_aftershipid");
+                    var cost = new int[Remodel.Materials.Length];
+                    // api_afterfuel is steel. api_upgrade_level is the stage, not the required level.
+                    cost[0] = Required(row, "api_afterbull");
+                    cost[1] = Required(row, "api_afterfuel");
+                    Map upgrade;
+                    if (upgrades.TryGetValue(id, out upgrade))
+                    {
+                        if (Id(upgrade, "api_id") != target) throw Invalid("改装路线 #" + id);
+                        for (int i = 0; i < Remodel.Extra.Length; i++)
+                            if (upgrade.ContainsKey(Remodel.Extra[i])) cost[i + 2] = Number(upgrade[Remodel.Extra[i]]);
+                    }
+                    info = new Remodel(Id(row, "api_sortno"), target, Required(row, "api_afterlv"), Required(row, "api_soku"),
+                        ArrayOf(row, "api_luck").Select(Number).ToArray(), slots.Take(count).ToArray(), cost);
+                }
+                ships.Add(new GameShip(id, form, notes, info));
             }
+            if (training && ships.Count > 100 && upgrades.Count == 0)
+                throw Invalid("api_mst_shipupgrade");
             if (ships.Count == 0 || (ships.Count > 100 && exceptions.Count == 0))
                 throw Invalid("可用的舰娘或单舰适性");
             return new GameCatalog(ships);
@@ -180,6 +215,12 @@ namespace Kcs
             }
             if (result.Count == 0) throw Invalid(field);
             return result;
+        }
+
+        private static int Required(Map row, string key)
+        {
+            if (!row.ContainsKey(key)) throw Invalid(key);
+            return Number(row[key]);
         }
 
         private static int Id(Map row, string key)

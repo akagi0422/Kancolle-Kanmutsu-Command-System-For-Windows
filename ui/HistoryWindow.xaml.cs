@@ -108,7 +108,7 @@ namespace Kcs
         {
             var archive = (HistoryEntry)((Button)sender).DataContext;
             if (!confirm("恢复活动存档", "恢复「" + archive.Name + "」？\n" + archive.When + "\n\n" +
-                "将替换当前名单、贴条、活动设置、收藏和备注。本次恢复可以撤销。" +
+                "将替换当前名单、贴条、活动设置、收藏和备注，保留当前培养设置。本次恢复可以撤销。" +
                 (history.Next == null ? "" : "\n现有待重做记录会被清除。"))) return;
             Run(() => {
                 bool changed = history.Restore(archive);

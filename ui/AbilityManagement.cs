@@ -20,6 +20,7 @@ namespace Kcs
 
         private void ShowPending()
         {
+            RefreshTrainingCount();
             int count = rows == null ? 0 : rows.Where(r => r.Skills.Form.Incomplete)
                 .Select(r => r.Skills.Form.Key).Distinct().Count();
             PendingCount.Text = abilityError != null ? "读取失败" : count == 0 ? "" : "待确认 " + count;
@@ -45,6 +46,49 @@ namespace Kcs
         }
 
         private void ManageAbilities(object sender, RoutedEventArgs e) { OpenAbilities(false); }
+
+        private TrainingFleet training;
+
+        private void RefreshTrainingCount()
+        {
+            TrainingCount.Text = training == null || training.Alerts == 0 ? "" : training.Alerts.ToString();
+            TrainingButton.ToolTip = database.Current.Game.Training == null ?
+                "首次使用请检查游戏更新或导入完整 Start2.json" :
+                "提醒包括等级达标的下一步改装，排除保留形态及未设目标的循环改装。";
+        }
+
+        private TrainingWindow CreateTrainingWindow()
+        {
+            return new TrainingWindow(database, () => training, SaveTraining, AbilitiesChanged,
+                () => history != null, ExportTraining, redo => MoveHistory(redo));
+        }
+
+        private void ManageTraining(object sender, RoutedEventArgs e)
+        {
+            if (CanEditAbilities()) CreateTrainingWindow().ShowFor(this);
+        }
+
+        private void ExportTraining(string path)
+        {
+            roster.VerifyCurrent();
+            plan.VerifyCurrent(roster.FilePath);
+            database.Verify();
+            roster.SaveWorkbook(path, TrainingWorkbook.Create(training));
+        }
+
+        private void SaveTraining(TrainingState state, string name, string detail)
+        {
+            var next = plan.Copy();
+            next.Training = state;
+            var selected = SelectionIds();
+            var snapshot = new FleetSnapshot(roster.Data, next.SerializeUnlessUnchanged(plan));
+            if (history.Record(EditKind.Training, name, detail, TrainingFleet.Reconcile(snapshot, roster, next, database.Current)))
+            {
+                ApplyHistory(false);
+                RestoreSelection(selected);
+                Status.Text = name + "  ·  " + detail;
+            }
+        }
 
         private AbilityWindow CreateAbilityWindow(bool pendingOnly)
         {
